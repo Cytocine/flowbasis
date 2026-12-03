@@ -72,7 +72,7 @@ nav button.on{color:var(--cy);font-weight:700}
     <div class="row">
       <input id="find" placeholder="Search symbol" autocapitalize="characters" autocomplete="off">
     </div>
-    <div class="row"><label class="check"><input type="checkbox" id="onlyMatch" checked> Matches only</label></div>
+    <div class="row"><label class="check"><input type="checkbox" id="onlyMatch" checked> Matches only</label><button id="dl" style="margin-left:auto">⬇ Download matches</button></div>
     <div id="status"></div>
     <div id="list"></div>
     <button id="more" style="width:100%">Show more</button>
@@ -410,6 +410,18 @@ $('rth').checked=store.get('rth',true);$('remember').checked=store.get('remember
 paramForm();render();setAuto();
 document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>show(x.dataset.t));
 $('key').onchange=$('secret').onchange=$('remember').onchange=()=>{store.set('remember',$('remember').checked);store.set('keys',$('remember').checked?[$('key').value.trim(),$('secret').value.trim()]:['',''])};
+async function downloadMatches(){
+  const a=watch.filter(s=>data[s]?.match).sort();
+  if(!a.length){status('No matches to download.');return}
+  const d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+  const name=`matches_${$('tf').value}_${day}.txt`,file=new File([a.join('\n')+'\n'],name,{type:'text/plain'});
+  /* iPhone/iPad: the share sheet (Save to Files) is more reliable than a download in installed apps */
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=name;document.body.appendChild(l);l.click();l.remove();
+  setTimeout(()=>URL.revokeObjectURL(l.href),10000);
+}
+$('dl').onclick=downloadMatches;
 $('scanBtn').onclick=scan;$('addBtn').onclick=()=>addSymbols(false);
 $('replaceBtn').onclick=()=>addSymbols(true);$('copyBtn').onclick=()=>$('syms').value=watch.join(', ');
 $('onlyMatch').onchange=$('find').oninput=()=>{limit=60;render()};
