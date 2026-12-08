@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Flow Flip">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script src="lightweight-charts.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{--bg:#0b0e14;--card:#151a24;--line:#252c3a;--txt:#e6e9ef;--dim:#8791a5;--cy:#00e5ff;--mg:#ff3df2;--ok:#22c58b}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -61,8 +61,8 @@ nav button.on{color:var(--cy);font-weight:700}
 <header>
   <b>⚡ Flow Flip</b>
   <select id="tf">
-    <option value="5Min">5m</option><option value="15Min">15m</option><option value="30Min">30m</option>
-    <option value="1Hour">1H</option><option value="1Day" selected>Daily</option>
+    <option value="1Hour">1H</option>
+    <option value="1Day" selected>Daily</option>
   </select>
   <button id="install" hidden>Install</button>
   <button class="go" id="scanBtn">Scan</button>
@@ -94,7 +94,7 @@ nav button.on{color:var(--cy);font-weight:700}
       <label class="full">Secret key<input id="secret" type="password" autocomplete="off"></label>
       <label class="full">Data feed<select id="feed"><option value="sip">SIP: full volume (15-min delay on free plan)</option><option value="sipLive">SIP real-time (paid plan)</option><option value="iex">IEX real-time (partial volume)</option></select></label>
       <label class="check full"><input type="checkbox" id="remember" checked> Remember keys on this device</label>
-      <label class="check full"><input type="checkbox" id="rth" checked> Regular hours only (intraday)</label>
+      <label class="check full"><input type="checkbox" id="rth" checked> Regular hours only (1H)</label>
       <label class="full">Auto scan<select id="auto"><option value="0">Off</option><option value="60">Every 1 min</option><option value="300">Every 5 min</option></select></label>
     </div>
     <h3>Indicator</h3>
@@ -107,14 +107,14 @@ nav button.on{color:var(--cy);font-weight:700}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,lookback:2,minVol:1000000,chopLen:14,chopMax:50};
-const NAMES={len:'Trend length',basisSmooth:'Trend smoothing',mfLen:'Flow window',mfSmooth:'Flow smoothing',mfPower:'Flow boost',atrLen:'ATR length',minMult:'Band tightness',maxMult:'Band expansion',lookback:'Flip within X bars',minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop'};
+const DEF={len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,lookback1D:2,lookback1H:8,minVol:1000000,chopLen:14,chopMax:50};
+const NAMES={len:'Trend length',basisSmooth:'Trend smoothing',mfLen:'Flow window',mfSmooth:'Flow smoothing',mfPower:'Flow boost',atrLen:'ATR length',minMult:'Band tightness',maxMult:'Band expansion',lookback1D:'1D Bull Flip within X bars',lookback1H:'1H Bull Flip within X bars',minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop'};
 const store={get(k,d){try{const v=localStorage.getItem('ffs_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ffs_'+k,JSON.stringify(v))}catch(e){}}};
 let P={...DEF,...store.get('params',{})};
 let watch=store.get('watch',['NVDA','AAPL','GOOGL','GOOG','MSFT','AMZN','META','AVGO','TSLA','MU','BRK.B','LLY','JPM','AMD','WMT','V','XOM','JNJ','INTC','MA','ABBV','ORCL','CSCO','PLTR','CVX','BAC','COST','KO','DELL','CAT','MRK','PG','LRCX','UNH','AMAT','GE','MS','NFLX','PANW','HD','PM','GS','WFC','RTX','CRWD','ANET','GEV','TMO','SNDK','TXN','IBM','C','KLAC','LIN','MRVL','AXP','AMGN','QCOM','VZ','CRM','APH','GILD','DE','STX','PEP','DIS','SCHW','TMUS','ABT','MCD','ADI','T','BLK','NEE','UNP','WELL','COP','ETN','PFE','BX','BA','WDC','DHR','UBER','NOW','TJX','ISRG','CB','PLD','VRTX','NEM','BMY','BKNG','GLW','FTNT','PGR','LMT','COF','SPGI','VLO','MDT','MPC','PH','ACN','MO','CVS','SBUX','PSX','LOW','ADP','APP','SYK','BNY','MCK','FCX','EQIX','ADBE','SO','HOOD','ABNB','CME','GD','USB','TT','CEG','VRT','HCA','PWR','PNC','DUK','HWM','ELV','CSX','KKR','WMB','MNST','MAR','ICE','JCI','WM','UPS','MMM','DDOG','DASH','INTU','MRSH','EMR','AMT','CMCSA','HPE','LITE','MCO','CTAS','MDLZ','TRV','REGN','SPG','SHW','CDNS','SLB','EOG','ITW','ECL','MSI','GM','NOC','APO','CVNA','ROST','SNPS','CI','TGT','FDX','CMI','NSC','WBD','CL','KMI','DLR','ORLY','HLT','RSG','RCL','AEP','HON','ALL','APD','BSX','MRNA','AON','URI','AJG','MET','PCAR','TRGP','NUE','TEL','TDG','GWW','OXY','TFC','COR','OKE','AFL','PSA','COHR','CRH','NXPI','MPWR','D','FAST','KEYS','BKR','DVN','FIX','TER','FANG','CTVA','F','O','NKE','SRE','AME','GRMN','HONA','CAH','DAL','NDAQ','EW','STT','EBAY','BDX','ETR','CIEN','VMRK','FITB','AMP','VST','WDAY','WAB','LHX','AZO','XYZ','HUM','XEL','COIN','ADSK','ROK','VTR','PYPL','CARR','IQV','A','EXC','KDP','VEEV','ADM','CMG','WAT','PAYX','FERG','ARES','PRU','CBRE','FLEX','IBKR','MSCI','IDXX','ED','AIG','TTWO','DHI','LYV','SYY','NTAP','MCHP','ROP','YUM','AXON','ODFL','KR','HIG','TKO','PEG','STLD','MLM','UAL','KVUE','EXPE','WEC','EL','IRM','HSY','DXCM','CNC','ACGL','MTB','RMD','KMB','NTRS','BIIB','EME','HBAN','VMC','RJF','EQT','CCI','HPQ','JBL','EXR','CCL','ZTS','PCG','RDDT','KHC','GEHC','WTW','AEE','CFG','HAL','MTD','IR','TDY','CTSH','CBOE','DG','AWK','CPRT','ATO','ECHO','FOXA','DGX','VRSN','WRB','DTE','ON','VICI','CPAY','SMCI','FE','LVS','FISV','LH','OTIS','CINF','ES','FOX','INCY','WST','WSM','DOV','CNP','PPL','XYL','PFG','FFIV','EXPD','Q','RF','SYF','TPL','SW','DRI','PPG','HUBB','ULTA','VLTO','TPR','VRSK','BG','GPN','CHD','CASY','KEY','NRG','PHM','JBHT','L','TROW','CHTR','BRO','IFF','FSLR','OMC','DLTR','EIX','DOW','STZ','FICO','PKG','CMS','LYB','EXE','STE','CF','RL','BBY','LUV','VTRS','NI','GIS','AMCR','SNA','SBAC','LEN','EFX','IP','FIS','BR','CDW','EVRG','TSN','FDXF','GEN','GPC','ESS','ZBH','CHRW','NDSN','DD','LNT','TSCO','J','NWS','BEN','NVR','FTV','ZBRA','LDOS','RVTY','IEX','NWSA','INVH','BALL','APA','ROL','WY','AKAM','HST','KIM','SOLV','PTC','EG','MAA','DOC','AIZ','TYL','TXT','SWKS','REG','ALB','SWK','CRL','MAS','TRMB','MKC','IVZ','GL','SJM','ALLE','AVY','ERIE','HAS','GDDY','LII','GNRC','BF.B','PSKY','BAX','CSGP','IT','UDR','DVA','PNW','HRL','BXP','TECH','LULU','JKHY','HII','DECK','UHS','ALGN','AES','CPT','CLX','COO','FDS','DPZ','ARE','PODD','FRT','MGM','HSIC','APTV','PNR','WYNN','MOS','AOS','TAP','TTD','NCLH','BLDR']);
 let data={},raw={},current=watch[0]||'',busy=false,timer=null,chart,S,limit=60;
 
-/* ---------- Indicator (port of thinkScript) ---------- */
+/* ---------- Indicator (Bullish Flip Only) ---------- */
 function ema(a,n){const k=2/(n+1);let p=NaN;return a.map(v=>{if(isNaN(v))return p;p=isNaN(p)?v:p+k*(v-p);return p})}
 function rsum(a,n){let s=0;return a.map((v,i)=>{s+=v;if(i>=n)s-=a[i-n];return i<n-1?NaN:s})}
 function rext(a,n,f){return a.map((v,i)=>{if(i<n-1)return NaN;for(let j=i-n+1;j<i;j++)v=f(v,a[j]);return v})}
@@ -132,51 +132,51 @@ function calc(b,p){
     if(!i){sig.push(x.c>=basis[0]?1:-1);flip.push(false);return}
     const up=x.c>upper[i]&&b[i-1].c<=upper[i-1],dn=x.c<lower[i]&&b[i-1].c>=lower[i-1];
     sig.push(up?1:dn?-1:sig[i-1]);
+    /* Bullish trend change only (-1 -> 1) */
     flip.push(sig[i]===1&&sig[i-1]===-1);
   });
   const trS=rsum(tr,p.chopLen),hh=rext(b.map(x=>x.h),p.chopLen,Math.max),ll=rext(b.map(x=>x.l),p.chopLen,Math.min);
   const chop=trS.map((v,i)=>100*Math.log(v/(hh[i]-ll[i]+1e-7))/Math.log(p.chopLen));
   return {basis,upper,lower,sig,flip,chop};
 }
-function checks(b,r,i,p){
+const getLookback=(p,tf)=>tf==='1Hour'?p.lookback1H:p.lookback1D;
+function checks(b,r,i,p,tf=$('tf').value){
   let ago=-1;for(let j=i;j>=0;j--)if(r.flip[j]){ago=i-j;break}
-  const c={flip:ago>=0&&ago<p.lookback,vol:b[i].v>p.minVol,chop:r.chop[i]<p.chopMax};
+  const lb=getLookback(p,tf);
+  const bull=r.sig[i]===1;
+  const c={flip:bull&&ago>=0&&ago<lb,vol:b[i].v>p.minVol,chop:r.chop[i]<p.chopMax};
   return {ago,c,match:c.flip&&c.vol&&c.chop,score:Object.values(c).filter(Boolean).length};
 }
-/* keeps only a small summary per symbol so 500 stay light */
-function summarize(b,p){
+function summarize(b,p,tf){
   const r=calc(b,p),i=b.length-1;
-  return {...checks(b,r,i,p),close:b[i].c,prev:b[i-1].c,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=100};
+  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=100};
 }
 
-/* ---------- Alpaca data ---------- */
+/* ---------- Alpaca data (Optimized for 1D and 1H) ---------- */
 const nyFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function ny(iso){const o={};nyFmt.formatToParts(new Date(iso)).forEach(x=>o[x.type]=x.value);return {day:`${o.year}-${o.month}-${o.day}`,min:+o.hour*60+ +o.minute,wall:Date.UTC(+o.year,o.month-1,+o.day,+o.hour,+o.minute)/1000}}
 function prepare(bars,tf,rth){
   if(tf==='1Day')return bars.map(x=>({...x,time:x.t.slice(0,10)}));
   let a=bars.map(x=>({...x,n:ny(x.t)}));
-  if(rth)a=a.filter(x=>x.n.min>=570&&x.n.min<960);
-  if(tf!=='1Hour')return a.map(x=>({...x,time:x.n.wall}));
-  const out=[];let key='';
-  for(const x of a){
-    const off=rth?570:0,slot=Math.floor((x.n.min-off)/60),k=x.n.day+'_'+slot;
-    if(k!==key){key=k;out.push({o:x.o,h:x.h,l:x.l,c:x.c,v:x.v,time:x.n.wall-(x.n.min-off-slot*60)*60})}
-    else{const y=out[out.length-1];y.h=Math.max(y.h,x.h);y.l=Math.min(y.l,x.l);y.c=x.c;y.v+=x.v}
-  }
-  return out;
+  if(rth)a=a.filter(x=>x.n.min>=540&&x.n.min<960);
+  return a.map(x=>({...x,time:x.n.wall}));
 }
-const DAYS={'5Min':8,'15Min':20,'30Min':35,'1Hour':70,'1Day':420};
-const apiTf=tf=>tf==='1Hour'?'30Min':tf;
+const DAYS={'1Hour':35,'1Day':420};
 let calls=[],pause=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function throttle(){
-  for(;;){const now=Date.now();calls=calls.filter(t=>now-t<60000);
-    if(now>=pause&&calls.length<($('feed').value==='sipLive'?900:190)){calls.push(now);return}
-    status('Waiting for Alpaca rate limit…');await sleep(1000)}
+  for(;;){
+    const now=Date.now();
+    calls=calls.filter(t=>now-t<60000);
+    if(now>=pause&&calls.length<($('feed').value==='sipLive'?900:185)){calls.push(now);return}
+    const wait=now<pause?Math.ceil((pause-now)/1000):Math.ceil((60000-(now-calls[0]))/1000);
+    status(`Waiting for Alpaca rate limit (${Math.max(1,wait)}s)…`);
+    await sleep(1000);
+  }
 }
 async function fetchBars(syms,tf,start,end,onPage){
   const feed=$('feed').value,out={};
-  const q=new URLSearchParams({symbols:syms.join(','),timeframe:apiTf(tf),start:new Date(start).toISOString(),limit:10000,adjustment:'split',feed:feed==='iex'?'iex':'sip'});
+  const q=new URLSearchParams({symbols:syms.join(','),timeframe:tf,start:new Date(start).toISOString(),limit:10000,adjustment:'split',feed:feed==='iex'?'iex':'sip'});
   const cap=feed==='sip'?Date.now()-16*60e3:Infinity;
   if(end||cap!==Infinity)q.set('end',new Date(Math.min(end||Infinity,cap)).toISOString());
   let token=null,tries=0;
@@ -184,7 +184,11 @@ async function fetchBars(syms,tf,start,end,onPage){
     if(token)q.set('page_token',token);
     await throttle();
     const res=await fetch('https://data.alpaca.markets/v2/stocks/bars?'+q,{headers:{'APCA-API-KEY-ID':$('key').value.trim(),'APCA-API-SECRET-KEY':$('secret').value.trim()}});
-    if(res.status===429&&tries++<4){pause=Date.now()+15000;continue}
+    if(res.status===429&&tries++<6){
+      const reset=Number(res.headers.get('X-RateLimit-Reset'))*1000;
+      pause=reset>Date.now()?reset+500:Date.now()+15000;
+      continue;
+    }
     if(!res.ok){const m=await res.json().catch(()=>({}));const e=new Error(res.status===401?'Alpaca rejected the keys (401)':`Alpaca ${res.status}: ${m.message||res.statusText}`);e.code=res.status;throw e}
     const j=await res.json();
     for(const s in j.bars||{})(out[s]=out[s]||[]).push(...j.bars[s]);
@@ -198,7 +202,7 @@ let dbp;
 function db(){return dbp=dbp||new Promise(res=>{try{const q=indexedDB.open('ffs',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function cacheGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function cacheSet(k,v){const d=await db();if(d)try{d.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}
-const ctx=()=>({tf:$('tf').value,rth:$('rth').checked,key:$('tf').value+'_'+$('feed').value});
+const ctx=()=>({tf:$('tf').value,rth:$('rth').checked,key:$('tf').value+'_'+$('feed').value+'_v2'});
 let memKey='',fullAt={};
 async function loadCache(){
   const c=ctx();if(memKey===c.key)return;
@@ -206,8 +210,9 @@ async function loadCache(){
   memKey=c.key;raw=v?.raw||{};fullAt=v?.fullAt||{};older={};recompute();
 }
 function apply(s){
-  const b=prepare(raw[s]||[],$('tf').value,$('rth').checked);
-  if(b.length>1)data[s]=summarize(b,P);else delete data[s];
+  const tf=$('tf').value;
+  const b=prepare(raw[s]||[],tf,$('rth').checked);
+  if(b.length>1)data[s]=summarize(b,P,tf);else delete data[s];
 }
 function recompute(){data={};watch.forEach(apply);render();draw(true)}
 function merge(a,n){if(!n.length)return a;const t=n[0].t;let i=a.length;while(i&&a[i-1].t>=t)i--;return a.slice(0,i).concat(n)}
@@ -216,7 +221,7 @@ async function loadGroup(group,c,full){
   const start=full?from:Math.min(...group.map(s=>Date.parse(raw[s].at(-1).t)));
   let got;
   try{got=await fetchBars(group,c.tf,start)}
-  catch(e){ /* one bad symbol must not sink the batch */
+  catch(e){
     if((e.code===400||e.code===422)&&/symbol/i.test(e.message)){if(group.length===1){bad.push(group[0]);return}
       const h=group.length>>1;await loadGroup(group.slice(0,h),c,full);await loadGroup(group.slice(h),c,full);return}
     throw e}
@@ -238,9 +243,8 @@ async function scan(){
   try{
     await loadCache();
     const c=ctx();
-    /* full reload once a day (picks up splits), otherwise only new bars */
     const day=new Date().toDateString(),fresh=s=>raw[s]?.length&&new Date(fullAt[s]||0).toDateString()===day;
-    const jobs=[],size=c.tf==='1Day'?50:20;
+    const jobs=[],size=50;
     for(const full of [false,true]){const l=watch.filter(s=>!!fresh(s)!==full);for(let i=0;i<l.length;i+=size)jobs.push([l.slice(i,i+size),full])}
     let done=0,painted=0,fail=null;
     const worker=async()=>{while(jobs.length&&!fail&&ctx().key===c.key){const [g,full]=jobs.shift();
@@ -248,12 +252,12 @@ async function scan(){
       done+=g.length;status(`Loading ${done} of ${watch.length}…`);
       if(Date.now()-painted>700){painted=Date.now();render()}
       if(g.includes(current))draw()}};
-    await Promise.all(Array.from({length:6},worker));
+    await Promise.all(Array.from({length:3},worker));
     if(fail)throw fail;
     if(ctx().key===c.key){
       cacheSet(c.key,{raw,fullAt});
       const n=watch.filter(s=>data[s]?.match).length;
-      status(`${n} match${n===1?'':'es'} · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s · ${new Date().toLocaleTimeString()}${bad.length?' · Invalid: '+bad.join(', '):''}`);
+      status(`${n} bullish match${n===1?'':'es'} · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s · ${new Date().toLocaleTimeString()}${bad.length?' · Invalid: '+bad.join(', '):''}`);
     }
   }catch(e){status('⚠️ '+(e.message||e))}
   busy=false;$('scanBtn').disabled=false;
@@ -266,7 +270,7 @@ function status(t){$('status').textContent=t}
 const chip=(ok,t)=>`<span class="chip ${ok?'y':''}">${ok?'✓':'✕'} ${t}</span>`;
 const fmtVol=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v;
 function chips(d){
-  return chip(d.c.flip,d.ago<0?'No flip':`Flip ${d.ago} bars ago`)+chip(d.c.vol,'Vol '+fmtVol(d.v))+chip(d.c.chop,'Chop '+(isNaN(d.chopV)?'–':d.chopV.toFixed(0)))+(d.enough?'':'<span class="chip">Short history</span>');
+  return chip(d.c.flip,d.ago<0?'No bull flip':`Bull flip ${d.ago} bars ago`)+chip(d.c.vol,'Vol '+fmtVol(d.v))+chip(d.c.chop,'Chop '+(isNaN(d.chopV)?'–':d.chopV.toFixed(0)))+(d.enough?'':'<span class="chip">Short history</span>');
 }
 function price(close,prev){
   const pct=(close/prev-1)*100;
@@ -280,7 +284,7 @@ function ordered(){
 function render(){
   const a=ordered();
   $('list').innerHTML=a.slice(0,limit).map(s=>{const d=data[s];return `<div class="item ${d?.match?'match':''}" data-s="${s}">
-    <div class="mid"><span class="sym">${s}</span> ${d?`<span style="color:${d.bull?'var(--cy)':'var(--mg)'}">●</span>${d.match?' <b style="color:var(--cy)">MATCH</b>':''}<div class="chips">${chips(d)}</div>`:'<div class="chips"><span class="chip">No data yet</span></div>'}</div>
+    <div class="mid"><span class="sym">${s}</span> ${d?`<span style="color:${d.bull?'var(--cy)':'var(--mg)'}">●</span>${d.match?' <b style="color:var(--cy)">BULL MATCH</b>':''}<div class="chips">${chips(d)}</div>`:'<div class="chips"><span class="chip">No data yet</span></div>'}</div>
     <div class="px">${d?price(d.close,d.prev):''}</div><button class="del" data-del="${s}" aria-label="Remove ${s}">✕</button></div>`}).join('')||'<p style="color:var(--dim)">Nothing to show.</p>';
   $('more').style.display=a.length>limit?'':'none';
   $('more').textContent=`Show more (${a.length-limit} left)`;
@@ -305,7 +309,7 @@ function points(i){
   const {b,r}=view,x=b[i],bull=r.sig[i]===1,col=bull?'#00e5ff':'#ff3df2',k=x.c>=x.o?col:bull?'#0a7f91':'#a3279b';
   return {candle:{time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,color:k,wickColor:k},vol:{time:x.time,value:x.v,color:bull?'#00e5ff44':'#ff3df244'},basis:{time:x.time,value:r.basis[i],color:col},upper:{time:x.time,value:r.upper[i]},lower:{time:x.time,value:r.lower[i]}};
 }
-const markers=()=>S.candle.setMarkers(view.b.slice(0,pos+1).flatMap((x,i)=>view.r.flip[i]?[{time:x.time,position:'belowBar',shape:'arrowUp',color:'#00e5ff',text:'FLIP'}]:[]));
+const markers=()=>S.candle.setMarkers(view.b.slice(0,pos+1).flatMap((x,i)=>view.r.flip[i]?[{time:x.time,position:'belowBar',shape:'arrowUp',color:'#00e5ff',text:'BULL'}]:[]));
 function paint(){
   const all=[];for(let i=0;i<=pos;i++)all.push(points(i));
   for(const k in S)S[k].setData(all.map(p=>p[k]));
@@ -317,7 +321,7 @@ function counter(){
 }
 function readout(){
   const {b,r}=view,d={...checks(b,r,pos,P),v:b[pos].v,chopV:r.chop[pos],enough:true};
-  $('info').innerHTML=(d.match?'<span class="chip y"><b>MATCH</b></span>':'')+chips(d);
+  $('info').innerHTML=(d.match?'<span class="chip y"><b>BULL MATCH</b></span>':'')+chips(d);
   $('last').innerHTML=price(b[pos].c,b[Math.max(pos-1,0)].c);
   counter();
 }
@@ -337,7 +341,6 @@ function draw(reset){
   if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:$('tf').value!=='1Day'}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
   else if(range){const add=Math.max(0,b.findIndex(x=>x.time===first));if(add)chart.timeScale().setVisibleLogicalRange({from:range.from+add,to:range.to+add})}
 }
-/* one symbol, fetched right away when opened */
 async function openSymbol(s){
   current=s;$('symSel').value=s;draw();
   if(!$('key').value||!$('secret').value)return;
@@ -360,7 +363,6 @@ function nextSym(d){
   const a=ordered();if(!a.length){stop();counter();return}
   const i=a.indexOf(current);openSymbol(a[i<0?0:(i+d+a.length)%a.length]);counter();
 }
-/* slideshow: one hit after another, looping */
 function tick(){playing=setTimeout(()=>{nextSym(1);if(playing)tick()},+$('speed').value)}
 function play(){
   if(playing){stop();return}
@@ -405,7 +407,9 @@ function saveSettings(){
 function setAuto(){clearInterval(timer);const s=+$('auto').value;if(s)timer=setInterval(()=>{if(!document.hidden&&$('key').value&&$('secret').value)scan()},s*1000)}
 
 const k=store.get('keys',['','']);$('key').value=k[0];$('secret').value=k[1];
-for(const id of ['feed','auto','tf'])$(id).value=store.get(id,$(id).value);
+for(const id of ['feed','auto'])$(id).value=store.get(id,$(id).value);
+const savedTf=store.get('tf','1Day');
+$('tf').value=(savedTf==='1Hour'||savedTf==='1Day')?savedTf:'1Day';
 $('rth').checked=store.get('rth',true);$('remember').checked=store.get('remember',true);
 paramForm();render();setAuto();
 document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>show(x.dataset.t));
@@ -414,8 +418,7 @@ async function downloadMatches(){
   const a=watch.filter(s=>data[s]?.match).sort();
   if(!a.length){status('No matches to download.');return}
   const d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-  const name=`matches_${$('tf').value}_${day}.txt`,file=new File([a.join('\n')+'\n'],name,{type:'text/plain'});
-  /* iPhone/iPad: the share sheet (Save to Files) is more reliable than a download in installed apps */
+  const name=`bull_matches_${$('tf').value}_${day}.txt`,file=new File([a.join('\n')+'\n'],name,{type:'text/plain'});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(ios&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
   const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=name;document.body.appendChild(l);l.click();l.remove();
