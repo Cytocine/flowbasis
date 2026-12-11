@@ -14,13 +14,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{--bg:#0b0e14;--card:#151a24;--line:#252c3a;--txt:#e6e9ef;--dim:#8791a5;--cy:#00e5ff;--mg:#ff3df2;--ok:#22c58b}
+:root{--bg:#0b0e14;--card:#151a24;--line:#252c3a;--txt:#e6e9ef;--dim:#8791a5;--cy:#00e5ff;--mg:#ff3df2;--ok:#22c58b;--up:#22c58b;--dn:#ff4d5e}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--txt);font:15px system-ui,-apple-system,sans-serif;height:100dvh;display:flex;flex-direction:column}
 header{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 header b{flex:1;white-space:nowrap}
 input,select,button{font:inherit;font-size:16px;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
 button{cursor:pointer}
+button:disabled{opacity:.5}
 .go{background:var(--cy);border-color:var(--cy);color:#001014;font-weight:700}
 main{flex:1;min-height:0;position:relative}
 section{display:none;position:absolute;inset:0;overflow:auto;padding:12px}
@@ -28,7 +29,7 @@ section.on{display:block}
 #chartTab.on{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;gap:8px;margin-bottom:10px;align-items:center}
 .row>input{flex:1}
-#status{color:var(--dim);font-size:13px;margin-bottom:8px;overflow-wrap:anywhere}
+#status,#cartStatus{color:var(--dim);font-size:13px;margin-bottom:8px;overflow-wrap:anywhere}
 .item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .item.match{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy) inset}
 .mid{flex:1;min-width:0}
@@ -38,6 +39,8 @@ section.on{display:block}
 .chip{font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
 .chip.y{color:var(--ok);border-color:var(--ok)}
 .del{background:none;border:0;color:var(--dim);padding:6px}
+.cartBtn{background:none;border:1px solid var(--line);color:var(--dim);padding:4px 8px;font-size:13px;border-radius:8px}
+.cartBtn.in{color:var(--ok);border-color:var(--ok)}
 #chart{flex:1;min-height:220px}
 #info{display:flex;flex-wrap:wrap;gap:4px}
 label{display:block;font-size:12px;color:var(--dim)}
@@ -52,9 +55,9 @@ textarea{font:inherit;font-size:16px;width:100%;background:var(--card);color:var
 .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--txt)}
 .check input{width:auto;display:inline;margin:0}
 nav{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;border-radius:0;background:none;color:var(--dim);padding:14px}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--dim);padding:14px 4px}
 nav button.on{color:var(--cy);font-weight:700}
-@media(min-width:900px){section,main{max-width:100%}#scanTab,#setTab{max-width:760px;margin:auto}}
+@media(min-width:900px){section,main{max-width:100%}#scanTab,#setTab,#cartTab{max-width:760px;margin:auto}}
 </style>
 </head>
 <body>
@@ -63,6 +66,8 @@ nav button.on{color:var(--cy);font-weight:700}
   <select id="tf">
     <option value="1Hour">1H</option>
     <option value="1Day" selected>Daily</option>
+    <option value="1Week">Weekly</option>
+    <option value="1Month">Monthly</option>
   </select>
   <button id="install" hidden>Install</button>
   <button class="go" id="scanBtn">Scan</button>
@@ -72,7 +77,7 @@ nav button.on{color:var(--cy);font-weight:700}
     <div class="row">
       <input id="find" placeholder="Search symbol" autocapitalize="characters" autocomplete="off">
     </div>
-    <div class="row"><label class="check"><input type="checkbox" id="onlyMatch" checked> Matches only</label><button id="dl" style="margin-left:auto">⬇ Download matches</button></div>
+    <div class="row"><label class="check"><input type="checkbox" id="onlyMatch" checked> Matches only</label><button id="addHits" style="margin-left:auto">🛒 Add hits</button><button id="dl">⬇ Matches</button></div>
     <div id="status"></div>
     <div id="list"></div>
     <button id="more" style="width:100%">Show more</button>
@@ -81,8 +86,16 @@ nav button.on{color:var(--cy);font-weight:700}
     <div class="bar"><select id="symSel" style="flex:3;padding-left:10px"></select><span id="last" class="px" style="flex:2"></span></div>
     <div id="info"></div>
     <div id="chart"></div>
-    <div class="bar"><button id="back" aria-label="Previous hit">⏮</button><button id="play" class="go" style="flex:2">▶ Play</button><button id="fwd" aria-label="Next hit">⏭</button><select id="speed" aria-label="Seconds per chart"><option value="1000">1s</option><option value="2000" selected>2s</option><option value="3000">3s</option><option value="5000">5s</option></select><button id="zoom">Zoom</button></div>
+    <div class="bar"><button id="back" aria-label="Previous hit">⏮</button><button id="play" class="go" style="flex:2">▶ Play</button><button id="fwd" aria-label="Next hit">⏭</button><select id="speed" aria-label="Seconds per chart"><option value="1000">1s</option><option value="2000" selected>2s</option><option value="3000">3s</option><option value="5000">5s</option></select><button id="zoom">Zoom</button><button id="chartCart" aria-label="Add to cart">🛒</button></div>
     <label id="note" style="text-align:center"></label>
+  </section>
+  <section id="cartTab">
+    <h3>Cart (<span id="cartCount">0</span> symbols)</h3>
+    <div class="row"><button class="go" id="cartAddBtn" style="flex:1">+ Add current hits</button><button id="scanAllBtn" style="flex:1">Scan 1H·D·W·M → cart</button></div>
+    <div class="row"><button id="cartDl" style="flex:2">⬇ Download .txt</button><button id="cartCopy" style="flex:1">Copy</button><button id="cartClear" style="flex:1">Clear</button></div>
+    <div class="row"><label class="check"><input type="checkbox" id="autoCart"> Auto-add hits after every scan</label></div>
+    <div id="cartStatus"></div>
+    <div id="cartList"></div>
   </section>
   <section id="setTab">
     <h3>Watchlist (<span id="count"></span>)</h3>
@@ -100,19 +113,23 @@ nav button.on{color:var(--cy);font-weight:700}
     <h3>Indicator</h3>
     <div class="grid" id="params"></div>
     <div class="row"><button class="go" id="saveBtn" style="flex:1">Save and scan</button><button id="resetBtn">Defaults</button></div>
+    <div class="row"><button id="fullBtn" style="flex:1">Full re-download (this timeframe)</button></div>
+    <label>Normally only new bars are fetched; full history refreshes every 3 days. Use this right after a stock split.</label>
   </section>
 </main>
 <nav>
-  <button data-t="scanTab" class="on">Scanner</button><button data-t="chartTab">Chart</button><button data-t="setTab">Settings</button>
+  <button data-t="scanTab" class="on">Scanner</button><button data-t="chartTab">Chart</button><button data-t="cartTab">Cart (<span id="cartN">0</span>)</button><button data-t="setTab">Settings</button>
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,lookback1D:2,lookback1H:8,minVol:1000000,chopLen:14,chopMax:50};
-const NAMES={len:'Trend length',basisSmooth:'Trend smoothing',mfLen:'Flow window',mfSmooth:'Flow smoothing',mfPower:'Flow boost',atrLen:'ATR length',minMult:'Band tightness',maxMult:'Band expansion',lookback1D:'1D Bull Flip within X bars',lookback1H:'1H Bull Flip within X bars',minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop'};
+const TFS=['1Hour','1Day','1Week','1Month'],TFL={'1Hour':'1H','1Day':'D','1Week':'W','1Month':'M'};
+const DEF={len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,lookback1H:8,lookback1D:2,lookback1W:2,lookback1M:2,minVol:1000000,chopLen:14,chopMax:50};
+const NAMES={len:'Trend length',basisSmooth:'Trend smoothing',mfLen:'Flow window',mfSmooth:'Flow smoothing',mfPower:'Flow boost',atrLen:'ATR length',minMult:'Band tightness',maxMult:'Band expansion',lookback1H:'1H Bull Flip within X bars',lookback1D:'1D Bull Flip within X bars',lookback1W:'1W Bull Flip within X bars',lookback1M:'1M Bull Flip within X bars',minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop'};
 const store={get(k,d){try{const v=localStorage.getItem('ffs_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ffs_'+k,JSON.stringify(v))}catch(e){}}};
 let P={...DEF,...store.get('params',{})};
+let cart=store.get('cart',{});
 let watch=store.get('watch',['NVDA','AAPL','GOOGL','GOOG','MSFT','AMZN','META','AVGO','TSLA','MU','BRK.B','LLY','JPM','AMD','WMT','V','XOM','JNJ','INTC','MA','ABBV','ORCL','CSCO','PLTR','CVX','BAC','COST','KO','DELL','CAT','MRK','PG','LRCX','UNH','AMAT','GE','MS','NFLX','PANW','HD','PM','GS','WFC','RTX','CRWD','ANET','GEV','TMO','SNDK','TXN','IBM','C','KLAC','LIN','MRVL','AXP','AMGN','QCOM','VZ','CRM','APH','GILD','DE','STX','PEP','DIS','SCHW','TMUS','ABT','MCD','ADI','T','BLK','NEE','UNP','WELL','COP','ETN','PFE','BX','BA','WDC','DHR','UBER','NOW','TJX','ISRG','CB','PLD','VRTX','NEM','BMY','BKNG','GLW','FTNT','PGR','LMT','COF','SPGI','VLO','MDT','MPC','PH','ACN','MO','CVS','SBUX','PSX','LOW','ADP','APP','SYK','BNY','MCK','FCX','EQIX','ADBE','SO','HOOD','ABNB','CME','GD','USB','TT','CEG','VRT','HCA','PWR','PNC','DUK','HWM','ELV','CSX','KKR','WMB','MNST','MAR','ICE','JCI','WM','UPS','MMM','DDOG','DASH','INTU','MRSH','EMR','AMT','CMCSA','HPE','LITE','MCO','CTAS','MDLZ','TRV','REGN','SPG','SHW','CDNS','SLB','EOG','ITW','ECL','MSI','GM','NOC','APO','CVNA','ROST','SNPS','CI','TGT','FDX','CMI','NSC','WBD','CL','KMI','DLR','ORLY','HLT','RSG','RCL','AEP','HON','ALL','APD','BSX','MRNA','AON','URI','AJG','MET','PCAR','TRGP','NUE','TEL','TDG','GWW','OXY','TFC','COR','OKE','AFL','PSA','COHR','CRH','NXPI','MPWR','D','FAST','KEYS','BKR','DVN','FIX','TER','FANG','CTVA','F','O','NKE','SRE','AME','GRMN','HONA','CAH','DAL','NDAQ','EW','STT','EBAY','BDX','ETR','CIEN','VMRK','FITB','AMP','VST','WDAY','WAB','LHX','AZO','XYZ','HUM','XEL','COIN','ADSK','ROK','VTR','PYPL','CARR','IQV','A','EXC','KDP','VEEV','ADM','CMG','WAT','PAYX','FERG','ARES','PRU','CBRE','FLEX','IBKR','MSCI','IDXX','ED','AIG','TTWO','DHI','LYV','SYY','NTAP','MCHP','ROP','YUM','AXON','ODFL','KR','HIG','TKO','PEG','STLD','MLM','UAL','KVUE','EXPE','WEC','EL','IRM','HSY','DXCM','CNC','ACGL','MTB','RMD','KMB','NTRS','BIIB','EME','HBAN','VMC','RJF','EQT','CCI','HPQ','JBL','EXR','CCL','ZTS','PCG','RDDT','KHC','GEHC','WTW','AEE','CFG','HAL','MTD','IR','TDY','CTSH','CBOE','DG','AWK','CPRT','ATO','ECHO','FOXA','DGX','VRSN','WRB','DTE','ON','VICI','CPAY','SMCI','FE','LVS','FISV','LH','OTIS','CINF','ES','FOX','INCY','WST','WSM','DOV','CNP','PPL','XYL','PFG','FFIV','EXPD','Q','RF','SYF','TPL','SW','DRI','PPG','HUBB','ULTA','VLTO','TPR','VRSK','BG','GPN','CHD','CASY','KEY','NRG','PHM','JBHT','L','TROW','CHTR','BRO','IFF','FSLR','OMC','DLTR','EIX','DOW','STZ','FICO','PKG','CMS','LYB','EXE','STE','CF','RL','BBY','LUV','VTRS','NI','GIS','AMCR','SNA','SBAC','LEN','EFX','IP','FIS','BR','CDW','EVRG','TSN','FDXF','GEN','GPC','ESS','ZBH','CHRW','NDSN','DD','LNT','TSCO','J','NWS','BEN','NVR','FTV','ZBRA','LDOS','RVTY','IEX','NWSA','INVH','BALL','APA','ROL','WY','AKAM','HST','KIM','SOLV','PTC','EG','MAA','DOC','AIZ','TYL','TXT','SWKS','REG','ALB','SWK','CRL','MAS','TRMB','MKC','IVZ','GL','SJM','ALLE','AVY','ERIE','HAS','GDDY','LII','GNRC','BF.B','PSKY','BAX','CSGP','IT','UDR','DVA','PNW','HRL','BXP','TECH','LULU','JKHY','HII','DECK','UHS','ALGN','AES','CPT','CLX','COO','FDS','DPZ','ARE','PODD','FRT','MGM','HSIC','APTV','PNR','WYNN','MOS','AOS','TAP','TTD','NCLH','BLDR']);
-let data={},raw={},current=watch[0]||'',busy=false,timer=null,chart,S,limit=60;
+let data={},raw={},current=watch[0]||'',busy=false,timer=null,chart,S,limit=60,scanningAll=false;
 
 /* ---------- Indicator (Bullish Flip Only) ---------- */
 function ema(a,n){const k=2/(n+1);let p=NaN;return a.map(v=>{if(isNaN(v))return p;p=isNaN(p)?v:p+k*(v-p);return p})}
@@ -139,7 +156,8 @@ function calc(b,p){
   const chop=trS.map((v,i)=>100*Math.log(v/(hh[i]-ll[i]+1e-7))/Math.log(p.chopLen));
   return {basis,upper,lower,sig,flip,chop};
 }
-const getLookback=(p,tf)=>tf==='1Hour'?p.lookback1H:p.lookback1D;
+const LBK={'1Hour':'lookback1H','1Day':'lookback1D','1Week':'lookback1W','1Month':'lookback1M'};
+const getLookback=(p,tf)=>p[LBK[tf]]??p.lookback1D;
 function checks(b,r,i,p,tf=$('tf').value){
   let ago=-1;for(let j=i;j>=0;j--)if(r.flip[j]){ago=i-j;break}
   const lb=getLookback(p,tf);
@@ -149,19 +167,23 @@ function checks(b,r,i,p,tf=$('tf').value){
 }
 function summarize(b,p,tf){
   const r=calc(b,p),i=b.length-1;
-  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=100};
+  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=(tf==='1Month'?60:100)};
 }
 
-/* ---------- Alpaca data (Optimized for 1D and 1H) ---------- */
+/* ---------- Alpaca data (1H, 1D, 1W, 1M) ---------- */
 const nyFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function ny(iso){const o={};nyFmt.formatToParts(new Date(iso)).forEach(x=>o[x.type]=x.value);return {day:`${o.year}-${o.month}-${o.day}`,min:+o.hour*60+ +o.minute,wall:Date.UTC(+o.year,o.month-1,+o.day,+o.hour,+o.minute)/1000}}
 function prepare(bars,tf,rth){
-  if(tf==='1Day')return bars.map(x=>({...x,time:x.t.slice(0,10)}));
+  if(tf!=='1Hour'){
+    /* Daily/weekly/monthly: one bar per calendar date, dedupe just in case */
+    const out=[];for(const x of bars){const t=x.t.slice(0,10);if(out.length&&out.at(-1).time===t)out[out.length-1]={...x,time:t};else out.push({...x,time:t})}
+    return out;
+  }
   let a=bars.map(x=>({...x,n:ny(x.t)}));
   if(rth)a=a.filter(x=>x.n.min>=540&&x.n.min<960);
   return a.map(x=>({...x,time:x.n.wall}));
 }
-const DAYS={'1Hour':35,'1Day':420};
+const DAYS={'1Hour':35,'1Day':420,'1Week':1900,'1Month':4400};
 let calls=[],pause=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function throttle(){
@@ -182,7 +204,7 @@ async function fetchBars(syms,tf,start,end,onPage){
   let token=null,tries=0;
   do{
     if(token)q.set('page_token',token);
-    await throttle();
+    await throttle();reqN++;
     const res=await fetch('https://data.alpaca.markets/v2/stocks/bars?'+q,{headers:{'APCA-API-KEY-ID':$('key').value.trim(),'APCA-API-SECRET-KEY':$('secret').value.trim()}});
     if(res.status===429&&tries++<6){
       const reset=Number(res.headers.get('X-RateLimit-Reset'))*1000;
@@ -203,11 +225,34 @@ function db(){return dbp=dbp||new Promise(res=>{try{const q=indexedDB.open('ffs'
 async function cacheGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function cacheSet(k,v){const d=await db();if(d)try{d.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}
 const ctx=()=>({tf:$('tf').value,rth:$('rth').checked,key:$('tf').value+'_'+$('feed').value+'_v2'});
-let memKey='',fullAt={};
+let memKey='',fullAt={},fetchedAt=0,reqN=0,forceFull=false;
 async function loadCache(){
   const c=ctx();if(memKey===c.key)return;
   const v=await cacheGet(c.key);if(ctx().key!==c.key)return;
-  memKey=c.key;raw=v?.raw||{};fullAt=v?.fullAt||{};older={};recompute();
+  memKey=c.key;raw=v?.raw||{};fullAt=v?.fullAt||{};fetchedAt=v?.at||0;older={};recompute();
+}
+/* Keep only the fields the app uses: smaller cache, faster IndexedDB reads/writes */
+const slim=a=>a.map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));
+/* Full history re-download (picks up split adjustments) only every 3 days; otherwise just new bars */
+const FULL_EVERY=3*864e5;
+const PER_DAY={'1Hour':16,'1Day':1,'1Week':.2,'1Month':.05};
+/* Pack symbols so each request fills ~one 10,000-bar page instead of half-empty second pages */
+function pack(list,est){
+  const out=[];let g=[],max=0;
+  for(const s of list){const e=est(s),m=Math.max(max,e);
+    if(g.length&&((g.length+1)*m>9000||g.length>=200)){out.push(g);g=[];max=0}
+    g.push(s);max=Math.max(max,e)}
+  if(g.length)out.push(g);return out;
+}
+/* True when the market has been closed since our last fetch, so there are no new bars to get */
+function upToDate(tf){
+  if(!fetchedAt)return false;
+  const ext=tf==='1Hour'&&!$('rth').checked,st=ext?240:570,en=ext?1200:960;
+  const n=ny(new Date().toISOString()),dow=d=>new Date(d*1000).getUTCDay(),wk=d=>d>0&&d<6;
+  const today0=n.wall-n.min*60;
+  if(wk(dow(today0))&&n.min>=st&&n.min<en+20)return false;
+  let d=today0;if(!(wk(dow(d))&&n.min>=en))do d-=86400;while(!wk(dow(d)));
+  return ny(new Date(fetchedAt).toISOString()).wall>=d+(en+20)*60;
 }
 function apply(s){
   const tf=$('tf').value;
@@ -227,7 +272,7 @@ async function loadGroup(group,c,full){
     throw e}
   if(ctx().key!==c.key)return;
   for(const s of group){
-    const n=got[s]||[];
+    const n=slim(got[s]||[]);
     if(full){if(n.length){raw[s]=n;fullAt[s]=Date.now()}}
     else raw[s]=merge(raw[s],n).filter(x=>Date.parse(x.t)>=from);
     apply(s);
@@ -243,26 +288,93 @@ async function scan(){
   try{
     await loadCache();
     const c=ctx();
-    const day=new Date().toDateString(),fresh=s=>raw[s]?.length&&new Date(fullAt[s]||0).toDateString()===day;
-    const jobs=[],size=50;
-    for(const full of [false,true]){const l=watch.filter(s=>!!fresh(s)!==full);for(let i=0;i<l.length;i+=size)jobs.push([l.slice(i,i+size),full])}
+    const now=Date.now(),force=forceFull;forceFull=false;
+    const needFull=s=>force||!raw[s]?.length||now-(fullAt[s]||0)>FULL_EVERY;
+    const fullL=watch.filter(needFull);
+    const skipInc=!force&&upToDate(c.tf);
+    const last=s=>Date.parse(raw[s].at(-1).t);
+    const incL=skipInc?[]:watch.filter(s=>!needFull(s)).sort((a,b)=>last(b)-last(a));
+    const fullEst=DAYS[c.tf]*.69*PER_DAY[c.tf]*1.05;
+    const incEst=s=>Math.ceil((now-last(s))/864e5*.75*PER_DAY[c.tf])+2;
+    const jobs=[...pack(incL,incEst).map(g=>[g,false]),...pack(fullL,()=>fullEst).map(g=>[g,true])];
+    const total=incL.length+fullL.length,r0=reqN;
     let done=0,painted=0,fail=null;
     const worker=async()=>{while(jobs.length&&!fail&&ctx().key===c.key){const [g,full]=jobs.shift();
       try{await loadGroup(g,c,full)}catch(e){fail=e;break}
-      done+=g.length;status(`Loading ${done} of ${watch.length}…`);
+      done+=g.length;status(`Loading ${TFL[c.tf]} ${done} of ${total}…`);
       if(Date.now()-painted>700){painted=Date.now();render()}
       if(g.includes(current))draw()}};
-    await Promise.all(Array.from({length:3},worker));
+    await Promise.all(Array.from({length:4},worker));
     if(fail)throw fail;
     if(ctx().key===c.key){
-      cacheSet(c.key,{raw,fullAt});
-      const n=watch.filter(s=>data[s]?.match).length;
-      status(`${n} bullish match${n===1?'':'es'} · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s · ${new Date().toLocaleTimeString()}${bad.length?' · Invalid: '+bad.join(', '):''}`);
+      if(total){fetchedAt=now;cacheSet(c.key,{raw,fullAt,at:fetchedAt})}
+      const how=total?`${reqN-r0} request${reqN-r0===1?'':'s'}`:'up to date, market closed';
+      const hits=watch.filter(s=>data[s]?.match),n=hits.length;
+      let added='';
+      if($('autoCart').checked&&n){const k=cartAdd(hits,c.tf);added=` · ${k} new to cart`}
+      status(`${n} bullish ${TFL[c.tf]} match${n===1?'':'es'} · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s (${how}) · ${new Date().toLocaleTimeString()}${added}${bad.length?' · Invalid: '+bad.join(', '):''}`);
     }
   }catch(e){status('⚠️ '+(e.message||e))}
-  busy=false;$('scanBtn').disabled=false;
+  busy=false;$('scanBtn').disabled=scanningAll;
   render();draw();
-  if(again)scan();
+  if(again)await scan();
+}
+
+/* ---------- cart (hits from every timeframe) ---------- */
+function saveCart(){store.set('cart',cart);renderCart()}
+function cartAdd(syms,tf){
+  let n=0;
+  for(const s of syms){const a=cart[s]=cart[s]||[];if(!a.includes(tf)){a.push(tf);if(a.length===1)n++}}
+  saveCart();return n;
+}
+function cartToggle(s,tf=$('tf').value){
+  const a=cart[s]||[];
+  if(a.includes(tf)){cart[s]=a.filter(x=>x!==tf);if(!cart[s].length)delete cart[s]}else cart[s]=[...a,tf];
+  saveCart();render();chartCartBtn();
+}
+const inCart=(s,tf=$('tf').value)=>!!cart[s]?.includes(tf);
+function renderCart(){
+  const a=Object.keys(cart).sort();
+  $('cartN').textContent=a.length;$('cartCount').textContent=a.length;
+  $('cartList').innerHTML=a.map(s=>`<div class="item" data-s="${s}"><div class="mid"><span class="sym">${s}</span><div class="chips">${TFS.filter(t=>cart[s].includes(t)).map(t=>`<span class="chip y">${TFL[t]}</span>`).join('')}</div></div><button class="del" data-uncart="${s}" aria-label="Remove ${s} from cart">✕</button></div>`).join('')
+    ||'<p style="color:var(--dim)">Cart is empty. Run a scan on any timeframe and tap “Add hits”, or use “Scan 1H·D·W·M → cart”.</p>';
+}
+function dateStamp(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')}
+async function saveText(name,lines){
+  const file=new File([lines.join('\n')+'\n'],name,{type:'text/plain'});
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=name;document.body.appendChild(l);l.click();l.remove();
+  setTimeout(()=>URL.revokeObjectURL(l.href),10000);
+}
+function addCurrentHits(){
+  const tf=$('tf').value,hits=watch.filter(s=>data[s]?.match);
+  if(!hits.length){status(`No ${TFL[tf]} hits to add.`);$('cartStatus').textContent=`No ${TFL[tf]} hits to add.`;return}
+  const n=cartAdd(hits,tf),msg=`Added ${hits.length} ${TFL[tf]} hit${hits.length===1?'':'s'} (${n} new symbol${n===1?'':'s'}) · cart has ${Object.keys(cart).length}`;
+  status(msg);$('cartStatus').textContent=msg;render();
+}
+async function scanAll(){
+  if(scanningAll)return;
+  if(!$('key').value||!$('secret').value){show('setTab');alert('Enter your Alpaca key and secret first.');return}
+  scanningAll=true;stop();
+  for(const id of ['scanAllBtn','tf','scanBtn'])$(id).disabled=true;
+  const orig=$('tf').value,res=[];
+  try{
+    for(const tf of TFS){
+      while(busy)await sleep(300);
+      $('cartStatus').textContent=`Scanning ${TFL[tf]}… (${res.join(' · ')||'starting'})`;
+      $('tf').value=tf;
+      await reload();
+      while(busy)await sleep(300);
+      const hits=watch.filter(s=>data[s]?.match);
+      cartAdd(hits,tf);res.push(`${TFL[tf]}: ${hits.length}`);
+    }
+    $('cartStatus').textContent=`Done · ${res.join(' · ')} · cart has ${Object.keys(cart).length} symbols`;
+  }catch(e){$('cartStatus').textContent='⚠️ '+(e.message||e)}
+  for(const id of ['scanAllBtn','tf'])$(id).disabled=false;
+  scanningAll=false;
+  if($('tf').value!==orig){$('tf').value=orig;await reload()}
+  $('scanBtn').disabled=busy;
 }
 
 /* ---------- UI ---------- */
@@ -274,7 +386,7 @@ function chips(d){
 }
 function price(close,prev){
   const pct=(close/prev-1)*100;
-  return `${close.toFixed(2)}<br><span style="color:${pct>=0?'var(--ok)':'var(--mg)'}">${pct>=0?'+':''}${pct.toFixed(2)}%</span>`;
+  return `${close.toFixed(2)}<br><span style="color:${pct>=0?'var(--up)':'var(--dn)'}">${pct>=0?'+':''}${pct.toFixed(2)}%</span>`;
 }
 function ordered(){
   const rank=s=>{const d=data[s];return d?(d.match?100:0)+d.score*10+(d.bull?1:0)-Math.min(d.ago<0?999:d.ago,999)/1000:-1};
@@ -283,9 +395,9 @@ function ordered(){
 }
 function render(){
   const a=ordered();
-  $('list').innerHTML=a.slice(0,limit).map(s=>{const d=data[s];return `<div class="item ${d?.match?'match':''}" data-s="${s}">
+  $('list').innerHTML=a.slice(0,limit).map(s=>{const d=data[s],ic=inCart(s);return `<div class="item ${d?.match?'match':''}" data-s="${s}">
     <div class="mid"><span class="sym">${s}</span> ${d?`<span style="color:${d.bull?'var(--cy)':'var(--mg)'}">●</span>${d.match?' <b style="color:var(--cy)">BULL MATCH</b>':''}<div class="chips">${chips(d)}</div>`:'<div class="chips"><span class="chip">No data yet</span></div>'}</div>
-    <div class="px">${d?price(d.close,d.prev):''}</div><button class="del" data-del="${s}" aria-label="Remove ${s}">✕</button></div>`}).join('')||'<p style="color:var(--dim)">Nothing to show.</p>';
+    <div class="px">${d?price(d.close,d.prev):''}</div><button class="cartBtn ${ic?'in':''}" data-cart="${s}" aria-label="${ic?'Remove from':'Add to'} cart">${ic?'✓🛒':'+🛒'}</button><button class="del" data-del="${s}" aria-label="Remove ${s}">✕</button></div>`}).join('')||'<p style="color:var(--dim)">Nothing to show.</p>';
   $('more').style.display=a.length>limit?'':'none';
   $('more').textContent=`Show more (${a.length-limit} left)`;
   $('count').textContent=watch.length;
@@ -295,19 +407,23 @@ function render(){
 }
 
 /* ---------- chart + replay ---------- */
+const UP='#22c58b',DN='#ff4d5e',HOLLOW='rgba(0,0,0,0)';
 let view=null,pos=0,playing=null,older={},loadingOld=false,zoom=80;
 function initChart(){
   if(chart||!window.LightweightCharts)return;
   chart=LightweightCharts.createChart($('chart'),{autoSize:true,layout:{background:{color:'#0b0e14'},textColor:'#8791a5'},grid:{vertLines:{color:'#171d29'},horzLines:{color:'#171d29'}},rightPriceScale:{borderColor:'#252c3a'},timeScale:{borderColor:'#252c3a',timeVisible:true,minBarSpacing:1},handleScroll:{pressedMouseMove:false,horzTouchDrag:false,vertTouchDrag:false,mouseWheel:true}});
   const line=(color,w=1,style=0)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-  S={vol:chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false}),candle:chart.addCandlestickSeries({borderVisible:false}),basis:line('#00e5ff',3),upper:line('#4b6b80',1,2),lower:line('#80507c',1,2)};
+  S={vol:chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false}),
+     candle:chart.addCandlestickSeries({borderVisible:true,upColor:HOLLOW,downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN}),
+     basis:line('#00e5ff',3),upper:line('#4b6b80',1,2),lower:line('#80507c',1,2)};
   chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
   S.candle.priceScale().applyOptions({scaleMargins:{top:.06,bottom:.2}});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<10)loadOlder()});
 }
 function points(i){
-  const {b,r}=view,x=b[i],bull=r.sig[i]===1,col=bull?'#00e5ff':'#ff3df2',k=x.c>=x.o?col:bull?'#0a7f91':'#a3279b';
-  return {candle:{time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,color:k,wickColor:k},vol:{time:x.time,value:x.v,color:bull?'#00e5ff44':'#ff3df244'},basis:{time:x.time,value:r.basis[i],color:col},upper:{time:x.time,value:r.upper[i]},lower:{time:x.time,value:r.lower[i]}};
+  const {b,r}=view,x=b[i],bull=r.sig[i]===1,col=bull?'#00e5ff':'#ff3df2',up=x.c>=x.o,k=up?UP:DN;
+  /* Green (up) candles hollow, red (down) candles filled; basis line keeps trend color */
+  return {candle:{time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,color:up?HOLLOW:DN,borderColor:k,wickColor:k},vol:{time:x.time,value:x.v,color:up?'#22c58b44':'#ff4d5e44'},basis:{time:x.time,value:r.basis[i],color:col},upper:{time:x.time,value:r.upper[i]},lower:{time:x.time,value:r.lower[i]}};
 }
 const markers=()=>S.candle.setMarkers(view.b.slice(0,pos+1).flatMap((x,i)=>view.r.flip[i]?[{time:x.time,position:'belowBar',shape:'arrowUp',color:'#00e5ff',text:'BULL'}]:[]));
 function paint(){
@@ -319,11 +435,12 @@ function counter(){
   const a=ordered(),i=a.indexOf(current),what=$('onlyMatch').checked?'Hit':'Stock';
   $('note').textContent=(a.length?(i<0?`${a.length} ${what.toLowerCase()}s`:`${what} ${i+1} of ${a.length}`):'No hits right now')+' · Swipe left: next · right: previous';
 }
+function chartCartBtn(){const ic=inCart(current);$('chartCart').textContent=ic?'✓🛒':'+🛒';$('chartCart').style.color=ic?'var(--ok)':''}
 function readout(){
   const {b,r}=view,d={...checks(b,r,pos,P),v:b[pos].v,chopV:r.chop[pos],enough:true};
   $('info').innerHTML=(d.match?'<span class="chip y"><b>BULL MATCH</b></span>':'')+chips(d);
   $('last').innerHTML=price(b[pos].c,b[Math.max(pos-1,0)].c);
-  counter();
+  counter();chartCartBtn();
 }
 let shown='';
 function draw(reset){
@@ -338,7 +455,7 @@ function draw(reset){
   view={b,r:calc(b,P)};
   pos=b.length-1;
   paint();
-  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:$('tf').value!=='1Day'}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
+  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:$('tf').value==='1Hour'}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
   else if(range){const add=Math.max(0,b.findIndex(x=>x.time===first));if(add)chart.timeScale().setVisibleLogicalRange({from:range.from+add,to:range.to+add})}
 }
 async function openSymbol(s){
@@ -385,6 +502,7 @@ function show(id){
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
   if(id==='chartTab')draw();else stop();
+  if(id==='cartTab')renderCart();
 }
 function addSymbols(replace){
   const a=$('syms').value.toUpperCase().split(/[\s,]+/).filter(s=>/^[A-Z]{1,5}(\.[A-Z])?$/.test(s));
@@ -404,32 +522,47 @@ function saveSettings(){
   store.set('rth',$('rth').checked);store.set('remember',rem);
   setAuto();
 }
-function setAuto(){clearInterval(timer);const s=+$('auto').value;if(s)timer=setInterval(()=>{if(!document.hidden&&$('key').value&&$('secret').value)scan()},s*1000)}
+function setAuto(){clearInterval(timer);const s=+$('auto').value;if(s)timer=setInterval(()=>{if(!document.hidden&&!scanningAll&&$('key').value&&$('secret').value)scan()},s*1000)}
 
 const k=store.get('keys',['','']);$('key').value=k[0];$('secret').value=k[1];
 for(const id of ['feed','auto'])$(id).value=store.get(id,$(id).value);
 const savedTf=store.get('tf','1Day');
-$('tf').value=(savedTf==='1Hour'||savedTf==='1Day')?savedTf:'1Day';
+$('tf').value=TFS.includes(savedTf)?savedTf:'1Day';
 $('rth').checked=store.get('rth',true);$('remember').checked=store.get('remember',true);
-paramForm();render();setAuto();
+$('autoCart').checked=store.get('autoCart',false);
+paramForm();render();renderCart();setAuto();
 document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>show(x.dataset.t));
 $('key').onchange=$('secret').onchange=$('remember').onchange=()=>{store.set('remember',$('remember').checked);store.set('keys',$('remember').checked?[$('key').value.trim(),$('secret').value.trim()]:['',''])};
 async function downloadMatches(){
   const a=watch.filter(s=>data[s]?.match).sort();
   if(!a.length){status('No matches to download.');return}
-  const d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-  const name=`bull_matches_${$('tf').value}_${day}.txt`,file=new File([a.join('\n')+'\n'],name,{type:'text/plain'});
-  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(ios&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
-  const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=name;document.body.appendChild(l);l.click();l.remove();
-  setTimeout(()=>URL.revokeObjectURL(l.href),10000);
+  await saveText(`bull_matches_${$('tf').value}_${dateStamp()}.txt`,a);
+}
+async function downloadCart(){
+  const a=Object.keys(cart).sort();
+  if(!a.length){$('cartStatus').textContent='Cart is empty.';return}
+  await saveText(`flow_flip_cart_${dateStamp()}.txt`,a);
 }
 $('dl').onclick=downloadMatches;
+$('addHits').onclick=addCurrentHits;$('cartAddBtn').onclick=addCurrentHits;
+$('scanAllBtn').onclick=scanAll;
+$('cartDl').onclick=downloadCart;
+$('cartCopy').onclick=async()=>{const a=Object.keys(cart).sort();if(!a.length){$('cartStatus').textContent='Cart is empty.';return}
+  try{await navigator.clipboard.writeText(a.join('\n'));$('cartStatus').textContent=`Copied ${a.length} symbols (one per line).`}catch(e){$('cartStatus').textContent='Copy failed — use Download instead.'}};
+$('cartClear').onclick=()=>{if(!Object.keys(cart).length)return;if(confirm('Clear all symbols from the cart?')){cart={};saveCart();render();chartCartBtn();$('cartStatus').textContent='Cart cleared.'}};
+$('autoCart').onchange=()=>store.set('autoCart',$('autoCart').checked);
+$('chartCart').onclick=()=>{if(current)cartToggle(current)};
+$('cartList').onclick=e=>{
+  const u=e.target.dataset.uncart;
+  if(u){delete cart[u];saveCart();render();return}
+  const it=e.target.closest('.item');if(it){current=it.dataset.s;show('chartTab');openSymbol(current)}
+};
 $('scanBtn').onclick=scan;$('addBtn').onclick=()=>addSymbols(false);
 $('replaceBtn').onclick=()=>addSymbols(true);$('copyBtn').onclick=()=>$('syms').value=watch.join(', ');
 $('onlyMatch').onchange=$('find').oninput=()=>{limit=60;render()};
 $('more').onclick=()=>{limit+=100;render()};
 $('list').onclick=e=>{
+  const c=e.target.closest('[data-cart]');if(c){cartToggle(c.dataset.cart);return}
   const del=e.target.dataset.del;
   if(del){watch=watch.filter(s=>s!==del);delete data[del];store.set('watch',watch);if(current===del)current=watch[0]||'';render();return}
   const it=e.target.closest('.item');if(it){current=it.dataset.s;show('chartTab');openSymbol(current)}
@@ -439,9 +572,10 @@ $('symSel').onchange=e=>{stop();openSymbol(e.target.value)};
 $('play').onclick=play;$('back').onclick=()=>{stop();nextSym(-1)};$('fwd').onclick=()=>{stop();nextSym(1)};
 $('zoom').onclick=cycleZoom;
 $('speed').onchange=()=>{if(playing){stop();play()}};
-async function reload(){stop();data={};memKey='';older={};raw={};render();draw();await loadCache();if($('key').value&&$('secret').value)scan()}
+async function reload(){stop();data={};memKey='';older={};raw={};render();draw();await loadCache();if($('key').value&&$('secret').value)await scan()}
 $('tf').onchange=()=>{store.set('tf',$('tf').value);reload()};
 $('saveBtn').onclick=async()=>{saveSettings();show('scanTab');await loadCache();recompute();scan()};
+$('fullBtn').onclick=()=>{forceFull=true;show('scanTab');scan()};
 $('resetBtn').onclick=()=>{P={...DEF};store.set('params',P);paramForm()};
 loadCache().then(()=>{if(k[0]&&k[1])scan();else status('Add your Alpaca keys in Settings, then tap Scan.')});
 
@@ -451,7 +585,7 @@ let prompt_=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(!prompt_)return;prompt_.prompt();await prompt_.userChoice;prompt_=null;$('install').hidden=true};
 addEventListener('appinstalled',()=>$('install').hidden=true);
-addEventListener('online',()=>{if($('key').value&&$('secret').value)scan()});
+addEventListener('online',()=>{if($('key').value&&$('secret').value&&!scanningAll)scan()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 </script>
 </body>
