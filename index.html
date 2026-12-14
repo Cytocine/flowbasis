@@ -86,6 +86,7 @@ nav button.on{color:var(--cy);font-weight:700}
 <header>
   <b>⚡ Flow Flip</b>
   <select id="tf">
+    <option value="10Min">10m Support</option>
     <option value="1Hour">1H</option>
     <option value="1Day" selected>Daily</option>
     <option value="1Week">Weekly</option>
@@ -185,7 +186,7 @@ nav button.on{color:var(--cy);font-weight:700}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const TFS=['1Hour','1Day','1Week','1Month'],TFL={'1Hour':'1H','1Day':'D','1Week':'W','1Month':'M'};
+const TFS=['1Hour','1Day','1Week','1Month'],TFL={'10Min':'10m','1Hour':'1H','1Day':'D','1Week':'W','1Month':'M'};
 
 const DEF={
   len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,
@@ -195,7 +196,8 @@ const DEF={
   macdFastLength:12,macdSlowLength:26,macdSignalLength:9,
   adxLength:14,adxThreshold:25,
   lookback1H:8,lookback1D:2,lookback1W:2,lookback1M:2,
-  minVol:1000000,chopLen:14,chopMax:50,pivotLen:8
+  minVol:1000000,chopLen:14,chopMax:50,pivotLen:8,
+  minVol10:50000,supBars:2,supTol:0.25,supMaxAbove:0.75,supPull:0.5
 };
 
 const TOG_DEF={
@@ -241,7 +243,10 @@ const NAMES={
   adxLength:'ADX Length',adxThreshold:'ADX Threshold',
   lookback1H:'1H Bull Flip within X bars',lookback1D:'1D Bull Flip within X bars',
   lookback1W:'1W Bull Flip within X bars',lookback1M:'1M Bull Flip within X bars',
-  minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop',pivotLen:'Auto Trendline Pivot Bars'
+  minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop',pivotLen:'Auto Trendline Pivot Bars',
+  minVol10:'10m Support: min bar volume',supBars:'10m Support: touch within X bars',
+  supTol:'10m Support: touch tolerance (ATR)',supMaxAbove:'10m Support: max close above trendline (ATR)',
+  supPull:'10m Support: prior extension above (ATR)'
 };
 
 const store={get(k,d){try{const v=localStorage.getItem('ffs_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ffs_'+k,JSON.stringify(v))}catch(e){}}};
@@ -373,9 +378,63 @@ function calc(b,p,t=T){
   };
 }
 
+/* ---------- 10m Adaptive Trendline + Support Test (ported from the study script) ---------- */
+const isIntra=tf=>tf==='10Min'||tf==='1Hour';
+function adaptive(b,r,p){
+  const c=b.map(x=>x.c);
+  const tr=b.map((x,i)=>{const pc=i?c[i-1]:x.c;return Math.max(x.h-x.l,Math.abs(x.h-pc),Math.abs(x.l-pc))});
+  const atr=ema(tr,27),flowAtr=ema(tr,p.atrLen*2-1);
+  const sq=n=>c.map((v,i)=>{const d=v-(i>=n?c[i-n]:v);return d*d});
+  const e1=ema(sq(1),30),eF=ema(sq(12),30),eS=ema(sq(30),30);
+  const clamp=v=>Math.max(0,Math.min(4,v));
+  const vr=ema(e1.map((v,i)=>{const f=v>1e-8?eF[i]/(12*v):1,sl=v>1e-8?eS[i]/(30*v):1;return clamp(f)*.65+clamp(sl)*.35}),3);
+  const safe=b.map((x,i)=>atr[i]>1e-7?atr[i]:Math.max(x.h-x.l,1e-7));
+  const drift=n=>c.map((v,i)=>{const d=(v-(i>=n?c[i-n]:v))/(safe[i]*Math.sqrt(n));return d/(1+Math.abs(d))});
+  const fD=drift(12),sD=drift(30);
+  const score=ema(c.map((_,i)=>100*(fD[i]*.65+sD[i]*.35)*(.65+.35*Math.min(3,vr[i]))),2);
+  const guide=[],state=[],entry=[];
+  b.forEach((x,i)=>{
+    const a=Math.max(.01,Math.min(.9,(2/22)*(.7+.4*Math.min(3,vr[i]))));
+    guide.push(a*x.c+(1-a)*(i?guide[i-1]:x.c));
+    const prev=i?state[i-1]:0,ready=i>=30;
+    let st=0;
+    if(ready){
+      const thr=21+18*Math.max(0,1-vr[i]);
+      let hi=-Infinity,lo=Infinity;for(let j=i-8;j<i;j++){hi=Math.max(hi,b[j].h);lo=Math.min(lo,b[j].l)}
+      const up=(score[i]>thr&&fD[i]>.08)||(x.c>hi+.15*safe[i]&&fD[i]>.18&&score[i]>0);
+      const dn=(score[i]<-thr&&fD[i]<-.08)||(x.c<lo-.15*safe[i]&&fD[i]<-.18&&score[i]<0);
+      st=!prev?(score[i]>=0?1:-1):prev===-1&&up?1:prev===1&&dn?-1:prev;
+    }
+    state.push(st);
+    const slope=i>=5?(r.basis[i]-r.basis[i-5])/(flowAtr[i]+1e-6):0;
+    const chop=slope*st<.3||r.sig[i]!==st||r.sig30[i]!==st||vr[i]<.8;
+    const pe=i?entry[i-1]:0;
+    entry.push(st&&!chop?st:st===pe?pe:0);
+  });
+  /* green line = long leg confirmed AND 10m flow basis bullish */
+  const match=b.map((_,i)=>state[i]===1&&entry[i]===1&&r.sig[i]===1);
+  const under=b.map((_,i)=>r.basis[i]<guide[i]);
+  const touch=b.map((x,i)=>{
+    const tol=p.supTol*safe[i];
+    if(!match[i]||!under[i]||x.l>guide[i]+tol||x.c<r.basis[i]-tol)return false;
+    for(let k=Math.max(0,i-12);k<i;k++)if(c[k]>guide[k]+p.supPull*safe[k])return true;
+    return false;
+  });
+  return {guide,state,entry,match,under,touch,safe};
+}
+function supportChecks(b,r,i,p){
+  const d=r.ad||(r.ad=adaptive(b,r,p));
+  let ago=-1;const n=Math.max(1,Math.round(p.supBars));
+  for(let j=i;j>Math.max(-1,i-n);j--)if(d.touch[j]){ago=i-j;break}
+  const holding=b[i].c>=r.basis[i]-p.supTol*d.safe[i]&&b[i].c<=d.guide[i]+p.supMaxAbove*d.safe[i];
+  const c={trend:d.match[i],under:d.under[i],test:ago>=0&&holding,vol:b[i].v>=p.minVol10};
+  return {ago,c,match:Object.values(c).every(Boolean),score:Object.values(c).filter(Boolean).length,cleanBull:r.cleanBull[i],cleanBear:r.cleanBear[i]};
+}
+
 const LBK={'1Hour':'lookback1H','1Day':'lookback1D','1Week':'lookback1W','1Month':'lookback1M'};
 const getLookback=(p,tf)=>p[LBK[tf]]??p.lookback1D;
 function checks(b,r,i,p,tf=$('tf').value){
+  if(tf==='10Min')return supportChecks(b,r,i,p);
   let ago=-1;for(let j=i;j>=0;j--)if(r.flip[j]){ago=i-j;break}
   const lb=getLookback(p,tf);
   const bull=r.sig[i]===1;
@@ -385,22 +444,22 @@ function checks(b,r,i,p,tf=$('tf').value){
 function summarize(b,p,tf){
   const r=calc(b,p),i=b.length-1;
   const pct=(b[i].c/b[i-1].c-1)*100;
-  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,pct,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=(tf==='1Month'?60:100)};
+  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,pct,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=(tf==='1Month'?60:tf==='10Min'?400:100)};
 }
 
 /* ---------- Alpaca data (1H, 1D, 1W, 1M) ---------- */
 const nyFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function ny(iso){const o={};nyFmt.formatToParts(new Date(iso)).forEach(x=>o[x.type]=x.value);return {day:`${o.year}-${o.month}-${o.day}`,min:+o.hour*60+ +o.minute,wall:Date.UTC(+o.year,o.month-1,+o.day,+o.hour,+o.minute)/1000}}
 function prepare(bars,tf,rth){
-  if(tf!=='1Hour'){
+  if(!isIntra(tf)){
     const out=[];for(const x of bars){const t=x.t.slice(0,10);if(out.length&&out.at(-1).time===t)out[out.length-1]={...x,time:t};else out.push({...x,time:t})}
     return out;
   }
   let a=bars.map(x=>({...x,n:ny(x.t)}));
-  if(rth)a=a.filter(x=>x.n.min>=540&&x.n.min<960);
+  if(rth)a=a.filter(x=>x.n.min>=(tf==='10Min'?570:540)&&x.n.min<960);
   return a.map(x=>({...x,time:x.n.wall}));
 }
-const DAYS={'1Hour':35,'1Day':420,'1Week':1900,'1Month':4400};
+const DAYS={'10Min':40,'1Hour':35,'1Day':420,'1Week':1900,'1Month':4400};
 let calls=[],pause=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function throttle(){
@@ -441,7 +500,7 @@ let dbp;
 function db(){return dbp=dbp||new Promise(res=>{try{const q=indexedDB.open('ffs',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function cacheGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function cacheSet(k,v){const d=await db();if(d)try{d.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}
-const ctx=()=>({tf:$('tf').value,rth:$('rth').checked,key:$('tf').value+'_'+$('feed').value+'_v2'});
+const ctx=()=>({tf:$('tf').value,rth:$('rth').checked,key:$('tf').value+'_'+$('feed').value+'_v2'+($('tf').value==='10Min'?'_'+$('rth').checked:'')});
 let memKey='',fullAt={},fetchedAt=0,reqN=0,forceFull=false;
 async function loadCache(){
   const c=ctx();if(memKey===c.key)return;
@@ -450,7 +509,7 @@ async function loadCache(){
 }
 const slim=a=>a.map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));
 const FULL_EVERY=3*864e5;
-const PER_DAY={'1Hour':16,'1Day':1,'1Week':.2,'1Month':.05};
+const PER_DAY={'10Min':96,'1Hour':16,'1Day':1,'1Week':.2,'1Month':.05};
 function pack(list,est){
   const out=[];let g=[],max=0;
   for(const s of list){const e=est(s),m=Math.max(max,e);
@@ -460,7 +519,7 @@ function pack(list,est){
 }
 function upToDate(tf){
   if(!fetchedAt)return false;
-  const ext=tf==='1Hour'&&!$('rth').checked,st=ext?240:570,en=ext?1200:960;
+  const ext=isIntra(tf)&&!$('rth').checked,st=ext?240:570,en=ext?1200:960;
   const n=ny(new Date().toISOString()),dow=d=>new Date(d*1000).getUTCDay(),wk=d=>d>0&&d<6;
   const today0=n.wall-n.min*60;
   if(wk(dow(today0))&&n.min>=st&&n.min<en+20)return false;
@@ -485,7 +544,8 @@ async function loadGroup(group,c,full){
     throw e}
   if(ctx().key!==c.key)return;
   for(const s of group){
-    const n=slim(got[s]||[]);
+    let n=slim(got[s]||[]);
+    if(c.tf==='10Min'&&c.rth)n=n.filter(x=>{const m=ny(x.t).min;return m>=570&&m<960});
     if(full){if(n.length){raw[s]=n;fullAt[s]=Date.now()}}
     else raw[s]=merge(raw[s],n).filter(x=>Date.parse(x.t)>=from);
     apply(s);
@@ -525,7 +585,7 @@ async function scan(){
       const hits=ordered().filter(s=>data[s]?.match),n=hits.length;
       let added='';
       if($('autoCart').checked&&n){const k=cartAdd(hits,c.tf);added=` · ${k} new to cart`}
-      status(`${n} bullish ${TFL[c.tf]} match${n===1?'':'es'} (sorted by % gain) · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s (${how}) · ${new Date().toLocaleTimeString()}${added}${bad.length?' · Invalid: '+bad.join(', '):''}`);
+      status(`${n} ${c.tf==='10Min'?'10m support test':'bullish '+TFL[c.tf]+' match'}${n===1?'':c.tf==='10Min'?'s':'es'} (sorted by % gain) · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s (${how}) · ${new Date().toLocaleTimeString()}${added}${bad.length?' · Invalid: '+bad.join(', '):''}`);
     }
   }catch(e){status('⚠️ '+(e.message||e))}
   busy=false;$('scanBtn').disabled=scanningAll;
@@ -549,7 +609,7 @@ const inCart=(s,tf=$('tf').value)=>!!cart[s]?.includes(tf);
 function renderCart(){
   const a=Object.keys(cart).sort();
   $('cartN').textContent=a.length;$('cartCount').textContent=a.length;
-  $('cartList').innerHTML=a.map(s=>`<div class="item" data-s="${s}"><div class="mid"><span class="sym">${s}</span><div class="chips">${TFS.filter(t=>cart[s].includes(t)).map(t=>`<span class="chip y">${TFL[t]}</span>`).join('')}</div></div><button class="del" data-uncart="${s}" aria-label="Remove ${s} from cart">✕</button></div>`).join('')
+  $('cartList').innerHTML=a.map(s=>`<div class="item" data-s="${s}"><div class="mid"><span class="sym">${s}</span><div class="chips">${['10Min',...TFS].filter(t=>cart[s].includes(t)).map(t=>`<span class="chip y">${TFL[t]}</span>`).join('')}</div></div><button class="del" data-uncart="${s}" aria-label="Remove ${s} from cart">✕</button></div>`).join('')
     ||'<p style="color:var(--dim)">Cart is empty. Run a scan on any timeframe and tap “Add hits”, or use “Scan 1H·D·W·M → cart”.</p>';
 }
 function dateStamp(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')}
@@ -595,9 +655,11 @@ async function scanAll(){
 
 /* ---------- UI & Bullish Gainer Sorting ---------- */
 function status(t){$('status').textContent=t}
+const matchName=()=>$('tf').value==='10Min'?'SUPPORT TEST':'BULL MATCH';
 const chip=(ok,t)=>`<span class="chip ${ok?'y':''}">${ok?'✓':'✕'} ${t}</span>`;
 const fmtVol=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v;
 function chips(d){
+  if($('tf').value==='10Min')return chip(d.c.trend,'Trends match (green)')+chip(d.c.under,'Basis < Adaptive')+chip(d.c.test,d.ago<0?'No support test':d.ago?`Tested ${d.ago} bars ago`:'Testing now')+chip(d.c.vol,'Vol '+fmtVol(d.v))+(d.enough?'':'<span class="chip">Short history</span>');
   return chip(d.c.flip,d.ago<0?'No bull flip':`Bull flip ${d.ago} bars ago`)+chip(d.c.vol,'Vol '+fmtVol(d.v))+chip(d.c.chop,'Chop '+(isNaN(d.chopV)?'–':d.chopV.toFixed(0)))+(d.enough?'':'<span class="chip">Short history</span>');
 }
 function price(close,prev,inline=false){
@@ -626,7 +688,7 @@ function ordered(){
 function render(){
   const a=ordered();
   $('list').innerHTML=a.slice(0,limit).map(s=>{const d=data[s],ic=inCart(s);return `<div class="item ${d?.match?'match':''}" data-s="${s}">
-    <div class="mid"><span class="sym">${s}</span> ${d?`<span style="color:${d.bull?'var(--cy)':'var(--mg)'}">●</span>${d.match?' <b style="color:var(--cy)">BULL MATCH</b>':''}<div class="chips">${chips(d)}</div>`:'<div class="chips"><span class="chip">No data yet</span></div>'}</div>
+    <div class="mid"><span class="sym">${s}</span> ${d?`<span style="color:${d.bull?'var(--cy)':'var(--mg)'}">●</span>${d.match?` <b style="color:var(--cy)">${matchName()}</b>`:''}<div class="chips">${chips(d)}</div>`:'<div class="chips"><span class="chip">No data yet</span></div>'}</div>
     <div class="px">${d?price(d.close,d.prev):''}</div><button class="cartBtn ${ic?'in':''}" data-cart="${s}" aria-label="${ic?'Remove from':'Add to'} cart">${ic?'✓🛒':'+🛒'}</button><button class="del" data-del="${s}" aria-label="Remove ${s}">✕</button></div>`}).join('')||'<p style="color:var(--dim)">Nothing to show.</p>';
   $('more').style.display=a.length>limit?'':'none';
   $('more').textContent=`Show more (${a.length-limit} left)`;
@@ -662,6 +724,7 @@ function initChart(){
     lower:line('rgba(128,80,124,0.55)',1,2),
     shortMA:line('#22c58b',1,0),
     longMA:line('#ff9100',1,0),
+    ad:line('#39FF14',3,0),
     autoRes:line('#ff5252',2,2),
     autoSup:line('#00e676',2,2),
     candle:chart.addCandlestickSeries({
@@ -701,7 +764,11 @@ function points(i){
 
   const val=(cond,v)=>(!clean&&cond&&v!=null&&!isNaN(v))?{time:x.time,value:v}:{time:x.time};
 
+  const m10=$('tf').value==='10Min',ad=m10?(r.ad||(r.ad=adaptive(b,r,P))):null;
+  const adCol=m10&&(ad.match[i]?'#39FF14':ad.state[i]===-1&&ad.entry[i]===-1&&!isBull?'#8A2BE2':'#8791a5');
+
   return {
+    ad:m10&&ad.state[i]?{time:x.time,value:ad.guide[i],color:adCol}:{time:x.time},
     candle:{
       time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,
       color:upBar?HOLLOW:trendCol,
@@ -715,7 +782,7 @@ function points(i){
     bC30:!clean&&T.show30mBasis&&!isNaN(r.bC30[i])?{time:x.time,value:r.bC30[i],color:flowCol30}:{time:x.time},
     avgBasis:!clean&&T.showAvgBasis&&!isNaN(r.avgBasis[i])?{time:x.time,value:r.avgBasis[i],color:avgCol}:{time:x.time},
     bO:!clean&&T.showFlowCloud&&!isNaN(r.bO[i])?{time:x.time,value:r.bO[i],color:flowCol+'55'}:{time:x.time},
-    basis:!clean&&!isNaN(r.basis[i])?{time:x.time,value:r.basis[i],color:flowCol}:{time:x.time},
+    basis:(m10||!clean)&&!isNaN(r.basis[i])?{time:x.time,value:r.basis[i],color:flowCol}:{time:x.time},
     upper:val(!isNaN(r.upper[i]),r.upper[i]),
     lower:val(!isNaN(r.lower[i]),r.lower[i]),
     shortMA:!clean&&T.showMaCloud&&!isNaN(r.shortMA[i])?{time:x.time,value:r.shortMA[i],color:sMaCol}:{time:x.time},
@@ -761,8 +828,12 @@ function computeAutoTrendlines(b,endIdx){
 }
 
 function markers(){
-  if(T.hideAllExceptST){S.candle.setMarkers([]);return}
   const m=[];
+  if($('tf').value==='10Min'){
+    const d=view.r.ad;
+    for(let i=0;i<=pos;i++)if(d.touch[i]&&!d.touch[i-1])m.push({time:view.b[i].time,position:'belowBar',shape:'circle',color:'#ffd600',text:'T'});
+  }
+  if(T.hideAllExceptST){S.candle.setMarkers(m);return}
   for(let i=0;i<=pos;i++){
     const x=view.b[i];
     if(view.r.flip[i])m.push({time:x.time,position:'belowBar',shape:'arrowUp',color:'#00e5ff',text:'FLIP'});
@@ -807,7 +878,7 @@ function syncPlayButtons(){
 function readout(){
   const {b,r}=view,d={...checks(b,r,pos,P),v:b[pos].v,chopV:r.chop[pos],enough:true};
   $('symTitle').textContent=`${current} (${TFL[$('tf').value]})`;
-  $('info').innerHTML=(d.match?'<span class="chip y"><b>BULL MATCH</b></span>':'')+(d.cleanBull?'<span class="chip y">CLEAN BULL</span>':d.cleanBear?'<span class="chip">CLEAN BEAR</span>':'')+chips(d);
+  $('info').innerHTML=(d.match?`<span class="chip y"><b>${matchName()}</b></span>`:'')+(d.cleanBull?'<span class="chip y">CLEAN BULL</span>':d.cleanBear?'<span class="chip">CLEAN BEAR</span>':'')+chips(d);
   $('last').innerHTML=price(b[pos].c,b[Math.max(pos-1,0)].c,true);
   counter();syncCartButtons();
 }
@@ -824,7 +895,7 @@ function draw(reset){
   view={b,r:calc(b,P,T)};
   pos=b.length-1;
   paint();
-  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:$('tf').value==='1Hour'}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
+  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:isIntra($('tf').value)}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
   else if(range){const add=Math.max(0,b.findIndex(x=>x.time===first));if(add)chart.timeScale().setVisibleLogicalRange({from:range.from+add,to:range.to+add})}
   resizeDrawCanvas();
 }
@@ -1195,7 +1266,7 @@ function setAuto(){clearInterval(timer);const s=+$('auto').value;if(s)timer=setI
 const k=store.get('keys',['','']);$('key').value=k[0];$('secret').value=k[1];
 for(const id of ['feed','auto'])$(id).value=store.get(id,$(id).value);
 const savedTf=store.get('tf','1Day');
-$('tf').value=TFS.includes(savedTf)?savedTf:'1Day';
+$('tf').value=(savedTf==='10Min'||TFS.includes(savedTf))?savedTf:'1Day';
 $('rth').checked=store.get('rth',true);$('remember').checked=store.get('remember',true);
 $('autoCart').checked=store.get('autoCart',false);
 syncToggleButtons();toggleForm();paramForm();render();renderCart();setAuto();
