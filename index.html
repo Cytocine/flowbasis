@@ -655,7 +655,7 @@ function initChart(){
     autoRes:line('#ff5252',2,2),
     autoSup:line('#00e676',2,2),
     candle:chart.addCandlestickSeries({
-      borderVisible:false,
+      borderVisible:true,
       upColor:UP_C,
       downColor:DN_C,
       borderUpColor:UP_C,
@@ -686,7 +686,7 @@ function points(i){
   return {
     candle:{
       time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,
-      color:trendCol,
+      color:upBar?HOLLOW:trendCol,
       borderColor:trendCol,
       wickColor:trendCol
     },
