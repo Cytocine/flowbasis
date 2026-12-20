@@ -41,8 +41,9 @@ section.on{display:block}
 .del{background:none;border:0;color:var(--dim);padding:6px}
 .cartBtn{background:none;border:1px solid var(--line);color:var(--dim);padding:4px 8px;font-size:13px;border-radius:8px}
 .cartBtn.in{color:var(--ok);border-color:var(--ok)}
-#chartWrap{position:relative;flex:1;min-height:260px;width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-#chart{position:absolute;inset:0;touch-action:none}
+#chartWrap{background:#000;position:relative;flex:1;min-height:260px;width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#chart{position:absolute;inset:0;z-index:1;touch-action:none}
+#fillCanvas{position:absolute;inset:0;z-index:0;pointer-events:none}
 #drawCanvas{position:absolute;inset:0;z-index:5;pointer-events:none}
 #drawCanvas.active{pointer-events:auto;cursor:crosshair}
 #hudTop{position:absolute;top:6px;left:8px;right:68px;z-index:6;pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -131,6 +132,7 @@ nav button.on{color:var(--cy);font-weight:700}
         <div id="symBadge"><span id="symTitle">—</span><span id="last" class="px"></span></div>
         <div id="info"></div>
       </div>
+      <canvas id="fillCanvas"></canvas>
       <div id="chart"></div>
       <canvas id="drawCanvas"></canvas>
       <div id="maxHud">
@@ -198,7 +200,7 @@ const DEF={
 };
 
 const TOG_DEF={
-  hideAllExceptST:true,
+  hideAllExceptST:false,
   showEma:true,
   showSTCloud:true,
   show30mBasis:true,
@@ -636,15 +638,15 @@ function render(){
 }
 
 /* ---------- Chart, Trend-Colored Candles & Multi-Layer Indicators ---------- */
-const BULL_CLEAN='#00e676',BULL_TREND='#00c8ff',BEAR_TREND='#ff005d',BEAR_CLEAN='#ff1744',HOLLOW='rgba(0,0,0,0)';
+const UP_C='#1ec98a',DN_C='#e91e63',BULL_CLEAN='#00e676',BULL_TREND='#00c8ff',BEAR_TREND='#ff005d',BEAR_CLEAN='#ff1744',HOLLOW='rgba(0,0,0,0)';
 let view=null,pos=0,playing=null,older={},loadingOld=false,zoom=80;
 
 function initChart(){
   if(chart||!window.LightweightCharts)return;
   chart=LightweightCharts.createChart($('chart'),{
     autoSize:true,
-    layout:{background:{color:'#0b0e14'},textColor:'#8791a5'},
-    grid:{vertLines:{color:'#151b26'},horzLines:{color:'#151b26'}},
+    layout:{background:{color:'rgba(0,0,0,0)'},textColor:'#8791a5'},
+    grid:{vertLines:{color:'rgba(255,255,255,0.03)'},horzLines:{color:'rgba(255,255,255,0.03)'}},
     rightPriceScale:{borderColor:'#252c3a',scaleMargins:{top:.06,bottom:.05}},
     timeScale:{borderColor:'#252c3a',timeVisible:true,minBarSpacing:1},
     handleScroll:{pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false,mouseWheel:true}
@@ -652,23 +654,21 @@ function initChart(){
   const line=(color,w=1,style=0)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 
   S={
-    ema200:line('rgba(0,200,255,0.55)',3,0),
-    ema8:line('#e6e9ef',1,0),
+    ema200:line('#00C8FF',4,0),
+    ema8:line('rgba(200,205,215,0.35)',2,0),
     st:line('#22c58b',2,0),
-    bO30:line('rgba(0,200,255,0.25)',1,2),
     bC30:line('#00c8ff',3,0),
-    bO:line('#39FF14',2,0),
     basis:line('#00e5ff',2,0),
     autoRes:line('#ff5252',2,2),
     autoSup:line('#00e676',2,2),
     candle:chart.addCandlestickSeries({
       borderVisible:true,
-      upColor:HOLLOW,
-      downColor:BEAR_TREND,
-      borderUpColor:BULL_TREND,
-      borderDownColor:BEAR_TREND,
-      wickUpColor:BULL_TREND,
-      wickDownColor:BEAR_TREND
+      upColor:UP_C,
+      downColor:DN_C,
+      borderUpColor:UP_C,
+      borderDownColor:DN_C,
+      wickUpColor:UP_C,
+      wickDownColor:DN_C
     })
   };
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{
@@ -693,16 +693,14 @@ function points(i){
   return {
     candle:{
       time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,
-      color:upBar?HOLLOW:trendCol,
-      borderColor:trendCol,
-      wickColor:trendCol
+      color:upBar?UP_C:DN_C,
+      borderColor:upBar?UP_C:DN_C,
+      wickColor:upBar?UP_C:DN_C
     },
-    ema200:pt(!clean&&T.showEma,r.outLT1[i],r.ema200Bull[i]?'rgba(0,200,255,0.55)':'rgba(255,0,93,0.55)'),
-    ema8:pt(!clean&&T.showEma,r.ema8[i],'#e6e9ef'),
+    ema200:pt(!clean&&T.showEma,r.outLT1[i],r.ema200Bull[i]?'#00C8FF':'#FF005D'),
+    ema8:pt(!clean&&T.showEma,r.ema8[i],'rgba(200,205,215,0.35)'),
     st:pt((clean||(canPlot&&T.showSTCloud)),r.activeST[i],stCol),
-    bO30:pt(core&&T.show30mBasis&&T.show30mCloud,r.bO30[i],flowCol30+'55'),
     bC30:pt(core&&T.show30mBasis,r.bC30[i],flowCol30),
-    bO:pt(core&&T.show10mCloud,r.bO[i],fillCol),
     basis:pt(core,r.basis[i],flowCol)
   };
 }
@@ -931,7 +929,40 @@ function screenToPt(x,y){
   return {idx,price};
 }
 
+function renderFill(){
+  const c=$('fillCanvas'),wrap=$('chartWrap');if(!c||!wrap)return;
+  const dpr=window.devicePixelRatio||1,w=wrap.clientWidth,h=wrap.clientHeight;
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px'}
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  if(!view?.b?.length||!chart||!S)return;
+  const {b,r}=view,core=!T.hideAllExceptST||$('tf').value==='10Min';
+  if(!core)return;
+  const ts=chart.timeScale(),lr=ts.getVisibleLogicalRange();if(!lr)return;
+  const i0=Math.max(1,Math.floor(lr.from)-1),i1=Math.min(pos,Math.ceil(lr.to)+1);
+  const X=i=>ts.logicalToCoordinate(i),Y=v=>S.candle.priceToCoordinate(v);
+  const quad=(i,va,vb,col,al)=>{
+    const x0=X(i-1),x1=X(i),a0=Y(va[i-1]),a1=Y(va[i]),b0=Y(vb[i-1]),b1=Y(vb[i]);
+    if([x0,x1,a0,a1,b0,b1].some(v=>v==null||isNaN(v)))return;
+    g.globalAlpha=al;g.fillStyle=col;g.beginPath();g.moveTo(x0,a0);g.lineTo(x1,a1);g.lineTo(x1,b1);g.lineTo(x0,b0);g.closePath();g.fill();
+  };
+  const closes=b.map(x=>x.c);
+  for(let i=i0;i<=i1;i++){
+    if(T.show30mBasis&&T.show30mCloud)quad(i,r.bO30,r.bC30,r.sig30[i]===1?'#00C8FF':'#FF005D',.25);
+    if(T.show10mCloud){const fs=r.fillState[i];quad(i,r.bO,closes,fs===1?'#39FF14':fs===-1?'#8A2BE2':'#FFD600',.30)}
+  }
+  g.globalAlpha=1;
+}
+let fillSig='';
+(function fillWatch(){
+  if(chart&&S&&view&&$('chartTab').classList.contains('on')){
+    const lr=chart.timeScale().getVisibleLogicalRange();
+    const sg=(lr?lr.from+','+lr.to:'')+'|'+S.candle.priceToCoordinate(0)+'|'+S.candle.priceToCoordinate(1000);
+    if(sg!==fillSig){fillSig=sg;renderFill()}
+  }
+  requestAnimationFrame(fillWatch);
+})();
 function renderDrawings(){
+  renderFill();
   const c=$('drawCanvas');
   if(!c)return;
   const ctx2=c.getContext('2d'),dpr=window.devicePixelRatio||1;
