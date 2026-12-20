@@ -201,7 +201,6 @@ const DEF={
 
 const TOG_DEF={
   hideAllExceptST:false,
-  showEma:true,
   showLTCloud:true,
   show30mBasis:true,
   show30mCloud:true,
@@ -218,7 +217,6 @@ const TOG_DEF={
 
 const TOG_NAMES={
   hideAllExceptST:'Clean: hide flow basis, EMA 8 & cloud overlays (keeps candles, EMA 200/220 cloud, Auto Trend)',
-  showEma:'EMA 8 + EMA 200 lines (200 colored by trend)',
   showLTCloud:'Long-Term EMA Cloud (200/220)',
   show30mBasis:'30m (HTF x3) Flow Basis line',
   show30mCloud:'30m Money Flow Cloud edge',
@@ -637,7 +635,7 @@ function render(){
 
 /* ---------- Chart, Trend-Colored Candles & Multi-Layer Indicators ---------- */
 const UP_C='#1ec98a',DN_C='#e91e63',BULL_CLEAN='#00e676',BULL_TREND='#00c8ff',BEAR_TREND='#ff005d',BEAR_CLEAN='#ff1744',HOLLOW='rgba(0,0,0,0)';
-let view=null,pos=0,playing=null,older={},loadingOld=false,zoom=80;
+let view=null,pos=0,playing=null,older={},loadingOld=false,zoom=120;
 
 function initChart(){
   if(chart||!window.LightweightCharts)return;
@@ -652,14 +650,12 @@ function initChart(){
   const line=(color,w=1,style=0)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 
   S={
-    ema200:line('#00C8FF',4,0),
-    ema8:line('rgba(200,205,215,0.35)',2,0),
-    bC30:line('#00c8ff',3,0),
+    bC30:line('#00c8ff',2,0),
     basis:line('#00e5ff',2,0),
     autoRes:line('#ff5252',2,2),
     autoSup:line('#00e676',2,2),
     candle:chart.addCandlestickSeries({
-      borderVisible:true,
+      borderVisible:false,
       upColor:UP_C,
       downColor:DN_C,
       borderUpColor:UP_C,
@@ -694,8 +690,6 @@ function points(i){
       borderColor:trendCol,
       wickColor:trendCol
     },
-    ema200:pt(T.showEma,r.outLT1[i],r.ema200Bull[i]?'#00C8FF':'#FF005D'),
-    ema8:pt(!clean&&T.showEma,r.ema8[i],'rgba(200,205,215,0.35)'),
     bC30:pt(core&&T.show30mBasis,r.bC30[i],flowCol30),
     basis:pt(core,r.basis[i],flowCol)
   };
@@ -844,7 +838,7 @@ function play(){
   tick();
 }
 function openChart(){const a=ordered();openSymbol(a.includes(current)||!a.length?current:a[0]);counter()}
-function cycleZoom(){zoom=zoom===80?160:zoom===160?320:80;if(view)chart.timeScale().setVisibleLogicalRange({from:view.b.length-zoom,to:view.b.length+4})}
+function cycleZoom(){zoom=zoom===120?240:zoom===240?480:120;if(view)chart.timeScale().setVisibleLogicalRange({from:view.b.length-zoom,to:view.b.length+4})}
 
 /* ---------- Fullscreen Chart Focus Mode ---------- */
 function setChartMax(on){
