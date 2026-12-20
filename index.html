@@ -635,7 +635,8 @@ function render(){
 
 /* ---------- Chart, Trend-Colored Candles & Multi-Layer Indicators ---------- */
 const UP_C='#1ec98a',DN_C='#e91e63',BULL_CLEAN='#00e676',BULL_TREND='#00c8ff',BEAR_TREND='#ff005d',BEAR_CLEAN='#ff1744',HOLLOW='rgba(0,0,0,0)';
-let view=null,pos=0,playing=null,older={},loadingOld=false,zoom=120;
+let view=null,pos=0,playing=null,older={},loadingOld=false,zoomMul=1;
+const zoomBars=()=>Math.max(30,Math.round(($('chartWrap').clientWidth||400)/8))*zoomMul;
 
 function initChart(){
   if(chart||!window.LightweightCharts)return;
@@ -754,6 +755,7 @@ function paint(){
     S[k].setData(all.map(p=>p[k]));
   }
   const atl=computeAutoTrendlines(view.b,pos);
+  S.autoRes.applyOptions({autoscaleInfoProvider:()=>null});S.autoSup.applyOptions({autoscaleInfoProvider:()=>null});
   S.autoRes.setData(atl.res);
   S.autoSup.setData(atl.sup);
   markers();
@@ -798,7 +800,7 @@ function draw(reset){
   view={b,r:calc(b,P,T)};
   pos=b.length-1;
   paint();
-  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:isIntra($('tf').value)}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoom,to:b.length+4})}
+  if(!same){shown=key;chart.applyOptions({timeScale:{timeVisible:isIntra($('tf').value)}});chart.timeScale().setVisibleLogicalRange({from:b.length-zoomBars(),to:b.length+4})}
   else if(range){const add=Math.max(0,b.findIndex(x=>x.time===first));if(add)chart.timeScale().setVisibleLogicalRange({from:range.from+add,to:range.to+add})}
   resizeDrawCanvas();
 }
@@ -838,7 +840,7 @@ function play(){
   tick();
 }
 function openChart(){const a=ordered();openSymbol(a.includes(current)||!a.length?current:a[0]);counter()}
-function cycleZoom(){zoom=zoom===120?240:zoom===240?480:120;if(view)chart.timeScale().setVisibleLogicalRange({from:view.b.length-zoom,to:view.b.length+4})}
+function cycleZoom(){zoomMul=zoomMul===1?2:zoomMul===2?4:1;if(view)chart.timeScale().setVisibleLogicalRange({from:view.b.length-zoomBars(),to:view.b.length+4})}
 
 /* ---------- Fullscreen Chart Focus Mode ---------- */
 function setChartMax(on){
