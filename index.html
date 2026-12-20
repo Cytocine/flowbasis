@@ -86,7 +86,7 @@ nav button.on{color:var(--cy);font-weight:700}
 <header>
   <b>⚡ Flow Flip</b>
   <select id="tf">
-    <option value="10Min">10m Support</option>
+    <option value="10Min">10m</option>
     <option value="1Hour">1H</option>
     <option value="1Day" selected>Daily</option>
     <option value="1Week">Weekly</option>
@@ -190,63 +190,60 @@ const TFS=['1Hour','1Day','1Week','1Month'],TFL={'10Min':'10m','1Hour':'1H','1Da
 
 const DEF={
   len:34,basisSmooth:3,mfLen:24,mfSmooth:5,mfPower:1.2,atrLen:14,minMult:0.9,maxMult:2.2,
-  htfMult:3,lenLT1:200,lenLT2:220,
+  htfMult:3,lenST1:8,lenLT1:200,lenLT2:220,
   stAtrPeriod:20,stFactor:2.5,
-  movAvgType:1,movAvgShortPeriod:50,movAvgLongPeriod:100,
-  macdFastLength:12,macdSlowLength:26,macdSignalLength:9,
-  adxLength:14,adxThreshold:25,
-  lookback1H:8,lookback1D:2,lookback1W:2,lookback1M:2,
-  minVol:1000000,chopLen:14,chopMax:50,pivotLen:8,
-  minVol10:50000,supBars:2,supTol:0.25,supMaxAbove:0.75,supPull:0.5
+  slopeLen:5,minSlope:0.1,touchTol:0.25,maxExt:2.0,
+  lookback10M:3,lookback1H:8,lookback1D:2,lookback1W:2,lookback1M:2,
+  minVol:1000000,minVol10:50000,pivotLen:8
 };
 
 const TOG_DEF={
   hideAllExceptST:true,
-  showLTCloud:true,
+  showEma:true,
   showSTCloud:true,
   show30mBasis:true,
   show30mCloud:true,
-  showAvgBasis:true,
-  showFlowCloud:false,
+  show10mCloud:true,
   useHtfFilter:true,
   onlyCleanTrend:false,
-  showHammers:true,
   showBuySell:true,
-  showMaCloud:false,
+  allowShorts:true,
+  useEmaFilter:true,
+  useBasisCross:true,
+  usePullback:false,
+  exitOn10mFlip:false,
   autoTrendLines:true
 };
 
 const TOG_NAMES={
-  hideAllExceptST:'Hide All Except Candle Trend, Supertrend & Auto Trend',
-  showLTCloud:'Long-Term EMA Cloud (200/220)',
-  showSTCloud:'Supertrend Cloud',
-  show30mBasis:'HTF (3x) Flow Basis Line',
-  show30mCloud:'HTF (3x) Money Flow Cloud',
-  showAvgBasis:'Avg Flow Basis (Base + HTF)',
-  showFlowCloud:'Base Money Flow Cloud',
-  useHtfFilter:'Require HTF Flow Alignment',
+  hideAllExceptST:'Hide All Except Candle Trend, Supertrend & Auto Trend (10m keeps flow basis)',
+  showEma:'EMA 8 + EMA 200 lines (200 colored by trend)',
+  showSTCloud:'Supertrend line',
+  show30mBasis:'30m (HTF x3) Flow Basis line',
+  show30mCloud:'30m Money Flow Cloud edge',
+  show10mCloud:'10m Money Flow Cloud (green both up / purple both down / yellow mixed)',
+  useHtfFilter:'Require 30m Flow Alignment (clean trend)',
   onlyCleanTrend:'Plot Only Clean Trend (Bull/Bear)',
-  showHammers:'Clean-Trend Hammer Markers',
-  showBuySell:'MACD + ADX Buy/Sell Signals',
-  showMaCloud:'Secondary MA Lines (50/100)',
+  showBuySell:'Show BUY / SHORT / SELL / COVER signals',
+  allowShorts:'Allow Short Signals',
+  useEmaFilter:'Require Price Beyond EMA 200',
+  useBasisCross:'Buy On 10m Basis Cross Above 30m Basis',
+  usePullback:'Also Allow 10m Pullback Entries',
+  exitOn10mFlip:'Exit When 10m Flow Flips',
   autoTrendLines:'Auto Trend Lines (Support/Resistance)'
 };
 
 const NAMES={
   len:'Flow Trend Length',basisSmooth:'Flow Trend Smoothing',mfLen:'Money Flow Window',
   mfSmooth:'Money Flow Smoothing',mfPower:'Money Flow Boost',atrLen:'Flow ATR Length',
-  minMult:'Band Tightness (Calm)',maxMult:'Band Expansion (Strong)',
-  htfMult:'HTF Multiplier (3 = 3x)',lenLT1:'Long-Term EMA 1',lenLT2:'Long-Term EMA 2',
+  minMult:'Band Width: Calm',maxMult:'Band Width: Strong Flow',
+  htfMult:'HTF Multiplier (3 = 30m on 10m)',lenST1:'Short-Term EMA',lenLT1:'Long-Term EMA',lenLT2:'EMA 200 trend-color reference EMA',
   stAtrPeriod:'Supertrend ATR Length',stFactor:'Supertrend ATR Mult',
-  movAvgType:'MA Type (1=EMA,2=SMA,3=WMA,4=LSMA)',movAvgShortPeriod:'Short MA Period',movAvgLongPeriod:'Long MA Period',
-  macdFastLength:'MACD Fast Length',macdSlowLength:'MACD Slow Length',macdSignalLength:'MACD Signal Length',
-  adxLength:'ADX Length',adxThreshold:'ADX Threshold',
-  lookback1H:'1H Bull Flip within X bars',lookback1D:'1D Bull Flip within X bars',
-  lookback1W:'1W Bull Flip within X bars',lookback1M:'1M Bull Flip within X bars',
-  minVol:'Min bar volume',chopLen:'Chop length',chopMax:'Max chop',pivotLen:'Auto Trendline Pivot Bars',
-  minVol10:'10m Support: min bar volume',supBars:'10m Support: touch within X bars',
-  supTol:'10m Support: touch tolerance (ATR)',supMaxAbove:'10m Support: max close above trendline (ATR)',
-  supPull:'10m Support: prior extension above (ATR)'
+  slopeLen:'Pullback: 30m Basis Slope Lookback',minSlope:'Pullback: Min 30m Basis Slope (ATR)',
+  touchTol:'Pullback: Touch Tolerance (ATR)',maxExt:'Pullback: Max Extension From 10m Basis (ATR)',
+  lookback10M:'10m BUY within X bars',lookback1H:'1H BUY within X bars',lookback1D:'1D BUY within X bars',
+  lookback1W:'1W BUY within X bars',lookback1M:'1M BUY within X bars',
+  minVol:'Min bar volume',minVol10:'10m: min bar volume',pivotLen:'Auto Trendline Pivot Bars'
 };
 
 const store={get(k,d){try{const v=localStorage.getItem('ffs_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ffs_'+k,JSON.stringify(v))}catch(e){}}};
@@ -343,108 +340,51 @@ function calc(b,p,t=T){
     bullHammer.push(t.showHammers&&cb&&isHam);
   });
 
-  const plusDM=b.map((x,i)=>{if(!i)return 0;const u=x.c-b[i-1].c,d=b[i-1].c-x.c;return(u>d&&u>0)?u:0});
-  const minusDM=b.map((x,i)=>{if(!i)return 0;const u=x.c-b[i-1].c,d=b[i-1].c-x.c;return(d>u&&d>0)?d:0});
-  const wLen=p.adxLength*2-1;
-  const wTR=ema(tr,wLen),wPlus=ema(plusDM,wLen),wMinus=ema(minusDM,wLen);
-  const dx=wTR.map((v,i)=>{
-    const safe=v||1e-7,p1=100*wPlus[i]/safe,m1=100*wMinus[i]/safe,s=p1+m1;
-    return 100*Math.abs(p1-m1)/(s||1);
+  /* ---- EMA lines, cloud state, BUY/SHORT/SELL/COVER strategy (Webull script port) ---- */
+  const ema8=ema(closes,p.lenST1);
+  const ema200Bull=b.map((x,i)=>outLT1[i]>outLT2[i]&&x.c>outLT1[i]);
+  const fillState=b.map((_,i)=>sig[i]===1&&sig30[i]===1?1:sig[i]===-1&&sig30[i]===-1?-1:0);
+  const sl=Math.max(1,Math.round(p.slopeLen));
+  const N=b.length,pos=new Array(N).fill(0),buy=new Array(N).fill(false),shrt=new Array(N).fill(false),sell=new Array(N).fill(false),cover=new Array(N).fill(false);
+  b.forEach((x,i)=>{
+    const pv=i?pos[i-1]:0;
+    const fu=i>0&&sig30[i]===1&&sig30[i-1]===-1,fd=i>0&&sig30[i]===-1&&sig30[i-1]===1;
+    const bcu=!!t.useBasisCross&&i>0&&basis[i]>bC30[i]&&basis[i-1]<=bC30[i-1]&&sig[i]===1&&sig30[i]===1&&x.c>bC30[i];
+    const okL=t.useEmaFilter?x.c>outLT1[i]:true,okS=t.useEmaFilter?x.c<outLT1[i]:true;
+    const a=atr[i]+1e-6;
+    const slope=i>=sl?(bC30[i]-bC30[i-sl])/a:NaN,ext=(x.c-basis[i])/a;
+    const pbL=!!t.usePullback&&sig30[i]===1&&sig[i]===1&&x.c>bC30[i]&&slope>=p.minSlope&&x.l<=basis[i]+atr[i]*p.touchTol&&x.c>basis[i]&&x.c>x.o&&ext<=p.maxExt;
+    const pbS=!!t.usePullback&&sig30[i]===-1&&sig[i]===-1&&x.c<bC30[i]&&slope<=-p.minSlope&&x.h>=basis[i]-atr[i]*p.touchTol&&x.c<basis[i]&&x.c<x.o&&ext>=-p.maxExt;
+    const entL=bcu||(okL&&(fu||pbL)),entS=okS&&(fd||pbS);
+    const exL=pv===1&&(x.c<bC30[i]||sig30[i]===-1||(t.exitOn10mFlip&&sig[i]===-1));
+    const exS=pv===-1&&(x.c>bC30[i]||sig30[i]===1||(t.exitOn10mFlip&&sig[i]===1));
+    pos[i]=(exL||exS)?0:(pv===0?(entL?1:((t.allowShorts&&entS)?-1:0)):pv);
+    buy[i]=pos[i]===1&&pv!==1;shrt[i]=pos[i]===-1&&pv!==-1;
+    sell[i]=pv===1&&pos[i]!==1;cover[i]=pv===-1&&pos[i]!==-1;
   });
-  const adx=ema(dx,wLen);
-  const fastMA=ema(closes,p.macdFastLength),slowMA=ema(closes,p.macdSlowLength);
-  const macd=fastMA.map((v,i)=>v-slowMA[i]);
-  const signal=ema(macd,p.macdSignalLength);
-  const buySig=[],sellSig=[];
-  b.forEach((_,i)=>{
-    if(!i){buySig.push(false);sellSig.push(false);return}
-    const crossUp=(macd[i]<0)&&(macd[i]>signal[i])&&(macd[i-1]<=signal[i-1]);
-    const crossDn=(macd[i]>0)&&(macd[i]<signal[i])&&(macd[i-1]>=signal[i-1]);
-    buySig.push((adx[i]>p.adxThreshold)&&crossUp);
-    sellSig.push((adx[i]>p.adxThreshold)&&crossDn);
-  });
-
-  const shortMA=calcMA(closes,p.movAvgShortPeriod,p.movAvgType);
-  const longMA=calcMA(closes,p.movAvgLongPeriod,p.movAvgType);
-
-  const trS=rsum(tr,p.chopLen),hh=rext(highs,p.chopLen,Math.max),ll=rext(lows,p.chopLen,Math.min);
-  const chop=trS.map((v,i)=>100*Math.log(v/(hh[i]-ll[i]+1e-7))/Math.log(p.chopLen));
 
   return {
     outLT1,outLT2,bO,basis,upper,lower,sig,flip,
-    bO30,bC30,sig30,avgBasis,avgTrendUp,
+    bO30,bC30,sig30,
     stTrend,activeST,cleanBull,cleanBear,bullHammer,
-    buySig,sellSig,shortMA,longMA,chop
+    ema8,ema200Bull,fillState,pos,buy,short:shrt,sell,cover
   };
 }
 
-/* ---------- 10m Adaptive Trendline + Support Test (ported from the study script) ---------- */
 const isIntra=tf=>tf==='10Min'||tf==='1Hour';
-function adaptive(b,r,p){
-  const c=b.map(x=>x.c);
-  const tr=b.map((x,i)=>{const pc=i?c[i-1]:x.c;return Math.max(x.h-x.l,Math.abs(x.h-pc),Math.abs(x.l-pc))});
-  const atr=ema(tr,27),flowAtr=ema(tr,p.atrLen*2-1);
-  const sq=n=>c.map((v,i)=>{const d=v-(i>=n?c[i-n]:v);return d*d});
-  const e1=ema(sq(1),30),eF=ema(sq(12),30),eS=ema(sq(30),30);
-  const clamp=v=>Math.max(0,Math.min(4,v));
-  const vr=ema(e1.map((v,i)=>{const f=v>1e-8?eF[i]/(12*v):1,sl=v>1e-8?eS[i]/(30*v):1;return clamp(f)*.65+clamp(sl)*.35}),3);
-  const safe=b.map((x,i)=>atr[i]>1e-7?atr[i]:Math.max(x.h-x.l,1e-7));
-  const drift=n=>c.map((v,i)=>{const d=(v-(i>=n?c[i-n]:v))/(safe[i]*Math.sqrt(n));return d/(1+Math.abs(d))});
-  const fD=drift(12),sD=drift(30);
-  const score=ema(c.map((_,i)=>100*(fD[i]*.65+sD[i]*.35)*(.65+.35*Math.min(3,vr[i]))),2);
-  const guide=[],state=[],entry=[];
-  b.forEach((x,i)=>{
-    const a=Math.max(.01,Math.min(.9,(2/22)*(.7+.4*Math.min(3,vr[i]))));
-    guide.push(a*x.c+(1-a)*(i?guide[i-1]:x.c));
-    const prev=i?state[i-1]:0,ready=i>=30;
-    let st=0;
-    if(ready){
-      const thr=21+18*Math.max(0,1-vr[i]);
-      let hi=-Infinity,lo=Infinity;for(let j=i-8;j<i;j++){hi=Math.max(hi,b[j].h);lo=Math.min(lo,b[j].l)}
-      const up=(score[i]>thr&&fD[i]>.08)||(x.c>hi+.15*safe[i]&&fD[i]>.18&&score[i]>0);
-      const dn=(score[i]<-thr&&fD[i]<-.08)||(x.c<lo-.15*safe[i]&&fD[i]<-.18&&score[i]<0);
-      st=!prev?(score[i]>=0?1:-1):prev===-1&&up?1:prev===1&&dn?-1:prev;
-    }
-    state.push(st);
-    const slope=i>=5?(r.basis[i]-r.basis[i-5])/(flowAtr[i]+1e-6):0;
-    const chop=slope*st<.3||r.sig[i]!==st||r.sig30[i]!==st||vr[i]<.8;
-    const pe=i?entry[i-1]:0;
-    entry.push(st&&!chop?st:st===pe?pe:0);
-  });
-  /* green line = long leg confirmed AND 10m flow basis bullish */
-  const match=b.map((_,i)=>state[i]===1&&entry[i]===1&&r.sig[i]===1);
-  const under=b.map((_,i)=>r.basis[i]<guide[i]);
-  const touch=b.map((x,i)=>{
-    const tol=p.supTol*safe[i];
-    if(!match[i]||!under[i]||x.l>guide[i]+tol||x.c<r.basis[i]-tol)return false;
-    for(let k=Math.max(0,i-12);k<i;k++)if(c[k]>guide[k]+p.supPull*safe[k])return true;
-    return false;
-  });
-  return {guide,state,entry,match,under,touch,safe};
-}
-function supportChecks(b,r,i,p){
-  const d=r.ad||(r.ad=adaptive(b,r,p));
-  let ago=-1;const n=Math.max(1,Math.round(p.supBars));
-  for(let j=i;j>Math.max(-1,i-n);j--)if(d.touch[j]){ago=i-j;break}
-  const holding=b[i].c>=r.basis[i]-p.supTol*d.safe[i]&&b[i].c<=d.guide[i]+p.supMaxAbove*d.safe[i];
-  const c={trend:d.match[i],under:d.under[i],test:ago>=0&&holding,vol:b[i].v>=p.minVol10};
-  return {ago,c,match:Object.values(c).every(Boolean),score:Object.values(c).filter(Boolean).length,cleanBull:r.cleanBull[i],cleanBear:r.cleanBear[i]};
-}
 
-const LBK={'1Hour':'lookback1H','1Day':'lookback1D','1Week':'lookback1W','1Month':'lookback1M'};
+const LBK={'10Min':'lookback10M','1Hour':'lookback1H','1Day':'lookback1D','1Week':'lookback1W','1Month':'lookback1M'};
 const getLookback=(p,tf)=>p[LBK[tf]]??p.lookback1D;
 function checks(b,r,i,p,tf=$('tf').value){
-  if(tf==='10Min')return supportChecks(b,r,i,p);
-  let ago=-1;for(let j=i;j>=0;j--)if(r.flip[j]){ago=i-j;break}
-  const lb=getLookback(p,tf);
-  const bull=r.sig[i]===1;
-  const c={flip:bull&&ago>=0&&ago<lb,vol:b[i].v>p.minVol,chop:r.chop[i]<p.chopMax};
-  return {ago,c,match:c.flip&&c.vol&&c.chop,score:Object.values(c).filter(Boolean).length,cleanBull:r.cleanBull[i],cleanBear:r.cleanBear[i]};
+  let ago=-1;for(let j=i;j>=0;j--)if(r.buy[j]){ago=i-j;break}
+  const lb=getLookback(p,tf),inLong=r.pos[i]===1;
+  const c={buy:inLong&&ago>=0&&ago<lb,vol:b[i].v>(tf==='10Min'?p.minVol10:p.minVol)};
+  return {ago,pos:r.pos[i],c,match:c.buy&&c.vol,score:Object.values(c).filter(Boolean).length,cleanBull:r.cleanBull[i],cleanBear:r.cleanBear[i]};
 }
 function summarize(b,p,tf){
   const r=calc(b,p),i=b.length-1;
   const pct=(b[i].c/b[i-1].c-1)*100;
-  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,pct,v:b[i].v,chopV:r.chop[i],bull:r.sig[i]===1,enough:b.length>=(tf==='1Month'?60:tf==='10Min'?400:100)};
+  return {...checks(b,r,i,p,tf),close:b[i].c,prev:b[i-1].c,pct,v:b[i].v,bull:r.sig[i]===1,enough:b.length>=(tf==='1Month'?60:tf==='10Min'?400:100)};
 }
 
 /* ---------- Alpaca data (1H, 1D, 1W, 1M) ---------- */
@@ -585,7 +525,7 @@ async function scan(){
       const hits=ordered().filter(s=>data[s]?.match),n=hits.length;
       let added='';
       if($('autoCart').checked&&n){const k=cartAdd(hits,c.tf);added=` · ${k} new to cart`}
-      status(`${n} ${c.tf==='10Min'?'10m support test':'bullish '+TFL[c.tf]+' match'}${n===1?'':c.tf==='10Min'?'s':'es'} (sorted by % gain) · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s (${how}) · ${new Date().toLocaleTimeString()}${added}${bad.length?' · Invalid: '+bad.join(', '):''}`);
+      status(`${n} ${TFL[c.tf]} long-entry match${n===1?'':'es'} (sorted by % gain) · ${Object.keys(data).length}/${watch.length} loaded in ${((Date.now()-t0)/1000).toFixed(1)}s (${how}) · ${new Date().toLocaleTimeString()}${added}${bad.length?' · Invalid: '+bad.join(', '):''}`);
     }
   }catch(e){status('⚠️ '+(e.message||e))}
   busy=false;$('scanBtn').disabled=scanningAll;
@@ -655,12 +595,12 @@ async function scanAll(){
 
 /* ---------- UI & Bullish Gainer Sorting ---------- */
 function status(t){$('status').textContent=t}
-const matchName=()=>$('tf').value==='10Min'?'SUPPORT TEST':'BULL MATCH';
+const matchName=()=>'BUY MATCH';
 const chip=(ok,t)=>`<span class="chip ${ok?'y':''}">${ok?'✓':'✕'} ${t}</span>`;
 const fmtVol=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v;
 function chips(d){
-  if($('tf').value==='10Min')return chip(d.c.trend,'Trends match (green)')+chip(d.c.under,'Basis < Adaptive')+chip(d.c.test,d.ago<0?'No support test':d.ago?`Tested ${d.ago} bars ago`:'Testing now')+chip(d.c.vol,'Vol '+fmtVol(d.v))+(d.enough?'':'<span class="chip">Short history</span>');
-  return chip(d.c.flip,d.ago<0?'No bull flip':`Bull flip ${d.ago} bars ago`)+chip(d.c.vol,'Vol '+fmtVol(d.v))+chip(d.c.chop,'Chop '+(isNaN(d.chopV)?'–':d.chopV.toFixed(0)))+(d.enough?'':'<span class="chip">Short history</span>');
+  const st=d.ago<0?'No BUY signal':d.pos===1?`In long · BUY ${d.ago} bars ago`:`BUY ${d.ago} bars ago (exited)`;
+  return chip(d.c.buy,st)+chip(d.c.vol,'Vol '+fmtVol(d.v))+(d.pos===-1?'<span class="chip">In short</span>':'')+(d.enough?'':'<span class="chip">Short history</span>');
 }
 function price(close,prev,inline=false){
   const pct=(close/prev-1)*100;
@@ -712,19 +652,13 @@ function initChart(){
   const line=(color,w=1,style=0)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 
   S={
-    lt1:line('rgba(0,200,83,0.45)',1,0),
-    lt2:line('rgba(255,23,68,0.45)',1,0),
+    ema200:line('rgba(0,200,255,0.55)',3,0),
+    ema8:line('#e6e9ef',1,0),
     st:line('#22c58b',2,0),
     bO30:line('rgba(0,200,255,0.25)',1,2),
     bC30:line('#00c8ff',3,0),
-    avgBasis:line('#2979FF',2,0),
-    bO:line('rgba(0,200,255,0.25)',1,2),
+    bO:line('#39FF14',2,0),
     basis:line('#00e5ff',2,0),
-    upper:line('rgba(75,107,128,0.55)',1,2),
-    lower:line('rgba(128,80,124,0.55)',1,2),
-    shortMA:line('#22c58b',1,0),
-    longMA:line('#ff9100',1,0),
-    ad:line('#39FF14',3,0),
     autoRes:line('#ff5252',2,2),
     autoSup:line('#00e676',2,2),
     candle:chart.addCandlestickSeries({
@@ -747,46 +681,29 @@ function points(i){
   const {b,r}=view,x=b[i];
   const isBull=r.sig[i]===1;
   const cBull=r.cleanBull[i],cBear=r.cleanBear[i];
-  const clean=T.hideAllExceptST;
+  const clean=T.hideAllExceptST,core=!clean||$('tf').value==='10Min';
   const canPlot=!T.onlyCleanTrend||(cBull||cBear);
-
   const trendCol=cBull?BULL_CLEAN:cBear?BEAR_CLEAN:isBull?BULL_TREND:BEAR_TREND;
   const upBar=x.c>=x.o;
-
-  const ltBull=(r.outLT1[i]||0)>=(r.outLT2[i]||0);
-  const ltCol=ltBull?'rgba(0,200,83,0.45)':'rgba(255,23,68,0.45)';
   const flowCol=isBull?'#00C8FF':'#FF005D';
   const flowCol30=r.sig30[i]===1?'#00C8FF':'#FF005D';
-  const avgCol=r.avgTrendUp[i]?'#2979FF':'#FF9100';
   const stCol=r.stTrend[i]===1?'rgba(34,197,139,0.85)':'rgba(255,77,94,0.85)';
-  const sMaCol=i&&r.shortMA[i]>=r.shortMA[i-1]?'#22c58b':'#ff4d5e';
-  const lMaCol=i&&r.longMA[i]>=r.longMA[i-1]?'#00e676':'#ff9100';
-
-  const val=(cond,v)=>(!clean&&cond&&v!=null&&!isNaN(v))?{time:x.time,value:v}:{time:x.time};
-
-  const m10=$('tf').value==='10Min',ad=m10?(r.ad||(r.ad=adaptive(b,r,P))):null;
-  const adCol=m10&&(ad.match[i]?'#39FF14':ad.state[i]===-1&&ad.entry[i]===-1&&!isBull?'#8A2BE2':'#8791a5');
-
+  const fs=r.fillState[i],fillCol=fs===1?'#39FF14':fs===-1?'#8A2BE2':'#FFD600';
+  const pt=(show,v,color)=>show&&v!=null&&!isNaN(v)?{time:x.time,value:v,color}:{time:x.time};
   return {
-    ad:m10&&ad.state[i]?{time:x.time,value:ad.guide[i],color:adCol}:{time:x.time},
     candle:{
       time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,
       color:upBar?HOLLOW:trendCol,
       borderColor:trendCol,
       wickColor:trendCol
     },
-    lt1:!clean&&T.showLTCloud&&!isNaN(r.outLT1[i])?{time:x.time,value:r.outLT1[i],color:ltCol}:{time:x.time},
-    lt2:!clean&&T.showLTCloud&&!isNaN(r.outLT2[i])?{time:x.time,value:r.outLT2[i],color:ltCol}:{time:x.time},
-    st:(clean||(canPlot&&T.showSTCloud))&&!isNaN(r.activeST[i])?{time:x.time,value:r.activeST[i],color:stCol}:{time:x.time},
-    bO30:!clean&&T.show30mBasis&&T.show30mCloud&&!isNaN(r.bO30[i])?{time:x.time,value:r.bO30[i],color:flowCol30+'55'}:{time:x.time},
-    bC30:!clean&&T.show30mBasis&&!isNaN(r.bC30[i])?{time:x.time,value:r.bC30[i],color:flowCol30}:{time:x.time},
-    avgBasis:!clean&&T.showAvgBasis&&!isNaN(r.avgBasis[i])?{time:x.time,value:r.avgBasis[i],color:avgCol}:{time:x.time},
-    bO:!clean&&T.showFlowCloud&&!isNaN(r.bO[i])?{time:x.time,value:r.bO[i],color:flowCol+'55'}:{time:x.time},
-    basis:(m10||!clean)&&!isNaN(r.basis[i])?{time:x.time,value:r.basis[i],color:flowCol}:{time:x.time},
-    upper:val(!isNaN(r.upper[i]),r.upper[i]),
-    lower:val(!isNaN(r.lower[i]),r.lower[i]),
-    shortMA:!clean&&T.showMaCloud&&!isNaN(r.shortMA[i])?{time:x.time,value:r.shortMA[i],color:sMaCol}:{time:x.time},
-    longMA:!clean&&T.showMaCloud&&!isNaN(r.longMA[i])?{time:x.time,value:r.longMA[i],color:lMaCol}:{time:x.time}
+    ema200:pt(!clean&&T.showEma,r.outLT1[i],r.ema200Bull[i]?'rgba(0,200,255,0.55)':'rgba(255,0,93,0.55)'),
+    ema8:pt(!clean&&T.showEma,r.ema8[i],'#e6e9ef'),
+    st:pt((clean||(canPlot&&T.showSTCloud)),r.activeST[i],stCol),
+    bO30:pt(core&&T.show30mBasis&&T.show30mCloud,r.bO30[i],flowCol30+'55'),
+    bC30:pt(core&&T.show30mBasis,r.bC30[i],flowCol30),
+    bO:pt(core&&T.show10mCloud,r.bO[i],fillCol),
+    basis:pt(core,r.basis[i],flowCol)
   };
 }
 
@@ -829,17 +746,15 @@ function computeAutoTrendlines(b,endIdx){
 
 function markers(){
   const m=[];
-  if($('tf').value==='10Min'){
-    const d=view.r.ad;
-    for(let i=0;i<=pos;i++)if(d.touch[i]&&!d.touch[i-1])m.push({time:view.b[i].time,position:'belowBar',shape:'circle',color:'#ffd600',text:'T'});
-  }
-  if(T.hideAllExceptST){S.candle.setMarkers(m);return}
-  for(let i=0;i<=pos;i++){
-    const x=view.b[i];
-    if(view.r.flip[i])m.push({time:x.time,position:'belowBar',shape:'arrowUp',color:'#00e5ff',text:'FLIP'});
-    if(view.r.bullHammer[i])m.push({time:x.time,position:'belowBar',shape:'circle',color:'#00E676',text:'H'});
-    if(T.showBuySell&&view.r.buySig[i])m.push({time:x.time,position:'belowBar',shape:'arrowUp',color:'#22c58b',text:'BUY'});
-    if(T.showBuySell&&view.r.sellSig[i])m.push({time:x.time,position:'aboveBar',shape:'arrowDown',color:'#ff4d5e',text:'SELL'});
+  if(T.showBuySell){
+    const r=view.r;
+    for(let i=0;i<=pos;i++){
+      const t=view.b[i].time;
+      if(r.buy[i])m.push({time:t,position:'belowBar',shape:'circle',color:'#39FF14',text:'BUY'});
+      if(r.short[i])m.push({time:t,position:'aboveBar',shape:'circle',color:'#8A2BE2',text:'SHORT'});
+      if(r.sell[i])m.push({time:t,position:'aboveBar',shape:'arrowDown',color:'#39FF14',text:'SELL'});
+      if(r.cover[i])m.push({time:t,position:'belowBar',shape:'arrowUp',color:'#8A2BE2',text:'COVER'});
+    }
   }
   S.candle.setMarkers(m);
 }
@@ -876,7 +791,7 @@ function syncPlayButtons(){
   $('maxPlay').textContent=isPlaying?'❚❚':'▶';
 }
 function readout(){
-  const {b,r}=view,d={...checks(b,r,pos,P),v:b[pos].v,chopV:r.chop[pos],enough:true};
+  const {b,r}=view,d={...checks(b,r,pos,P),v:b[pos].v,enough:true};
   $('symTitle').textContent=`${current} (${TFL[$('tf').value]})`;
   $('info').innerHTML=(d.match?`<span class="chip y"><b>${matchName()}</b></span>`:'')+(d.cleanBull?'<span class="chip y">CLEAN BULL</span>':d.cleanBear?'<span class="chip">CLEAN BEAR</span>':'')+chips(d);
   $('last').innerHTML=price(b[pos].c,b[Math.max(pos-1,0)].c,true);
