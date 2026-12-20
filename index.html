@@ -217,7 +217,7 @@ const TOG_DEF={
 };
 
 const TOG_NAMES={
-  hideAllExceptST:'Hide all except candles & Auto Trend (10m keeps flow basis)',
+  hideAllExceptST:'Clean: hide flow basis, EMA 8 & cloud overlays (keeps candles, EMA 200/220 cloud, Auto Trend)',
   showEma:'EMA 8 + EMA 200 lines (200 colored by trend)',
   showLTCloud:'Long-Term EMA Cloud (200/220)',
   show30mBasis:'30m (HTF x3) Flow Basis line',
@@ -690,11 +690,11 @@ function points(i){
   return {
     candle:{
       time:x.time,open:x.o,high:x.h,low:x.l,close:x.c,
-      color:upBar?UP_C:DN_C,
-      borderColor:upBar?UP_C:DN_C,
-      wickColor:upBar?UP_C:DN_C
+      color:trendCol,
+      borderColor:trendCol,
+      wickColor:trendCol
     },
-    ema200:pt(!clean&&T.showEma,r.outLT1[i],r.ema200Bull[i]?'#00C8FF':'#FF005D'),
+    ema200:pt(T.showEma,r.outLT1[i],r.ema200Bull[i]?'#00C8FF':'#FF005D'),
     ema8:pt(!clean&&T.showEma,r.ema8[i],'rgba(200,205,215,0.35)'),
     bC30:pt(core&&T.show30mBasis,r.bC30[i],flowCol30),
     basis:pt(core,r.basis[i],flowCol)
@@ -932,7 +932,6 @@ function renderFill(){
   const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
   if(!view?.b?.length||!chart||!S)return;
   const {b,r}=view,core=!T.hideAllExceptST||$('tf').value==='10Min';
-  if(!core&&T.hideAllExceptST)return;
   const ts=chart.timeScale(),lr=ts.getVisibleLogicalRange();if(!lr)return;
   const i0=Math.max(1,Math.floor(lr.from)-1),i1=Math.min(pos,Math.ceil(lr.to)+1);
   const X=i=>ts.logicalToCoordinate(i),Y=v=>S.candle.priceToCoordinate(v);
@@ -941,11 +940,11 @@ function renderFill(){
     if([x0,x1,a0,a1,b0,b1].some(v=>v==null||isNaN(v)))return;
     g.globalAlpha=al;g.fillStyle=col;g.beginPath();g.moveTo(x0,a0);g.lineTo(x1,a1);g.lineTo(x1,b1);g.lineTo(x0,b0);g.closePath();g.fill();
   };
-  const closes=b.map(x=>x.c),ltOn=!T.hideAllExceptST&&T.showLTCloud;
+  const closes=b.map(x=>x.c),ltOn=!!T.showLTCloud;
   for(let i=i0;i<=i1;i++){
     if(ltOn)quad(i,r.outLT1,r.outLT2,(r.outLT1[i]||0)>=(r.outLT2[i]||0)?'#00c853':'#ff1744',.55);
-    if(T.show30mBasis&&T.show30mCloud)quad(i,r.bO30,r.bC30,r.sig30[i]===1?'#00C8FF':'#FF005D',.25);
-    if(T.show10mCloud){const fs=r.fillState[i];quad(i,r.bO,closes,fs===1?'#39FF14':fs===-1?'#8A2BE2':'#FFD600',.30)}
+    if(core&&T.show30mBasis&&T.show30mCloud)quad(i,r.bO30,r.bC30,r.sig30[i]===1?'#00C8FF':'#FF005D',.25);
+    if(core&&T.show10mCloud){const fs=r.fillState[i];quad(i,r.bO,closes,fs===1?'#39FF14':fs===-1?'#8A2BE2':'#FFD600',.30)}
   }
   g.globalAlpha=1;
 }
